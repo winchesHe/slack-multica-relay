@@ -1,5 +1,11 @@
 # Slack → Multica Relay 协作规则
 
+## 重要：已纳管智能体控制面真源已迁至 `winchesHe/moego-multica-config`（防误改红线）
+
+- **唯一控制面 IaC 真源**：`moego-agent-lab`（4 个：`moegong-worker`、`moegong-reviewer`、`bug-resolver-runner-01`、`bug-resolver-v2-e2e-20261115`）、`grm`（6 个自有：`grm-daily-bug-duty`、`grm-daily-duty-dashboard`、`grm-weekly-duty-leader`、`grm-weekly-duty-engineer`、`grm-bug-resolver`、`slack-task-router-winches`）与 `winches-lab`（3 个）中已纳管的自有智能体配置与 `instructions.md`，以及 `moego-agent-runner-01` 宿主机 Skills 白名单，均已统一迁入 **`winchesHe/moego-multica-config`**（本地路径 `代码/个人/moego-multica-config`），经 PR → `Multica IaC Apply` 自动同步生效。
+- **禁止误改旧 Prompt 与裸写远端**：调整上述任一已纳管智能体的 Prompt、模型、并发、MCP/Skill 绑定或环境变量时，**禁止在本仓库修改根目录历史 `*-PROMPT.md`（如 `MOE-WORK-BUDDY-PROMPT.md`、`MOE-WORK-REVIEWER-PROMPT.md`、`DAILY-BUG-DUTY-PROMPT.md`、`DUTY-BOARD-PROMPT.md`、`WEEKLY-DUTY-*-PROMPT.md`、`BUG-RESOLVER-PROMPT.md`、`AGENT-PROMPT.md`），也禁止绕过 IaC 仓库直接裸调 `multica agent update`**；请直接转入 `winchesHe/moego-multica-config` 按其 `AGENTS.md` 提 PR。
+- **本仓库现行职责**：仅保留 Slack ↔ Multica 双向消息中继服务（`src/`、`api/`）、值守运行时调度与看板脚本（`scripts/`），以及尚未迁入 `moego-multica-config` 的个别过渡期配置（如 `moego-ai` 的 Dorea Bug Loop）。
+
 ## 项目规则与智能体规则的适用范围
 
 - 本文件约束本仓库维护与 Multica 操作，不是所有智能体共用的运行 Prompt。Relay 负责事件准入、投递、任务映射与恢复；具体业务流程由目标智能体自己的 instructions 和 Skills 决定。
@@ -60,9 +66,11 @@ mc workspace get "$mc_workspace" --output json
 - `issue search` 默认不含已完成/取消项，需要时加 `--include-closed`。数字或工单式查询可能按编号命中无关任务，必须再核对标题与所属项目。
 - 只读取当前任务需要的正文、运行消息和 Skill 内容。配置、凭据及原始消息不得进入提交、PR 或无关日志；不要为普通查询使用 `autopilot get --show-secrets`。
 
-## 调整智能体
+## 调整智能体（仅限尚未迁入 `moego-multica-config` 的未纳管智能体）
 
-1. Multica 改动先提 PR 再同步：先在本仓库修改对应源文件并创建 PR，PR 创建后才执行线上写入；改动依赖其他仓库（如共享 Skill）时，该仓库同样先提 PR。
+> 若目标智能体已在 `winchesHe/moego-multica-config` 纳管，立即停止本节流程，改去 `winchesHe/moego-multica-config` 提 PR 走 GitOps 同步。
+
+1. 未纳管智能体的 Multica 改动先提 PR 再同步：先在本仓库修改对应源文件并创建 PR，PR 创建后才执行线上写入；改动依赖其他仓库（如共享 Skill）时，该仓库同样先提 PR。
 2. `agent get` 锁定 Agent ID、工作区、当前 `instructions` 和待改字段；修改前重新读取，现状已变化时先重算差异。
 3. 先准备完整候选内容并核对差异，再执行 `agent update`，仅传本次要修改的字段。`--instructions` 替换整份 prompt，不是追加；保留现有未涉及的规则。
 4. 更新后再次 `agent get`，核对目标字段与候选值一致；Skill 绑定改动用 `agent skills list` 回读。配置保存不等于运行或 Slack 回复已经完成，不为验证配置擅自触发任务。
