@@ -6,9 +6,8 @@ import {
   findTargetMention,
   isCancelCommand,
   canCancelTask,
-  isSupportedMessage,
-  type SlackMessageEvent,
 } from "./mentions.js";
+import { normalizeInboundSlackEvent } from "./inbound-policy.js";
 import {
   routeSlackThreadEventWithExtraRoutes,
   digest,
@@ -50,6 +49,7 @@ function record(value: unknown): value is Record<string, unknown> {
 function admitted(event: SlackThreadEvent, config: RelayConfig): boolean {
   return (
     event.teamId === config.teamId &&
+    (event.trigger !== "edit_mention" || config.allowEditMentionWake) &&
     (config.allowAllChannels ||
       config.allowedChannelIds.has(event.channelId)) &&
     !config.blockedChannelIds.has(event.channelId) &&
@@ -79,6 +79,7 @@ function parsedEvent(value: unknown): SlackThreadEvent {
     (value.operation !== undefined &&
       value.operation !== "dispatch" &&
       value.operation !== "cancel") ||
+    (value.trigger !== undefined && value.trigger !== "edit_mention") ||
     !record(value.mention) ||
     !["user", "subteam"].includes(String(value.mention.type)) ||
     typeof value.mention.id !== "string"
@@ -177,30 +178,26 @@ export async function acceptSlack(
   if (!record(body)) return json({ error: "invalid_envelope" }, 400);
   if (body.type === "url_verification" && typeof body.challenge === "string")
     return json({ challenge: body.challenge });
-  if (
-    body.type !== "event_callback" ||
-    !record(body.event) ||
-    !isSupportedMessage(body.event as SlackMessageEvent)
-  )
+  if (body.type !== "event_callback" || !record(body.event))
     return json({ action: "ignored" });
-  const event = body.event;
-  const mention = findTargetMention(
-    event.text as string,
-    config.targetUserIds,
-    config.targetSubteamIds,
-  );
-  if (!mention) return json({ action: "ignored", reason: "not_addressed" });
+  const normalized = normalizeInboundSlackEvent(body.event, config);
+  if (normalized.status === "ignored")
+    return json({
+      action: "ignored",
+      ...(normalized.reason ? { reason: normalized.reason } : {}),
+    });
   let payload: SlackThreadEvent;
   try {
     payload = parsedEvent({
       teamId: body.team_id,
-      channelId: event.channel,
-      messageTs: event.ts,
-      threadTs: event.thread_ts ?? event.ts,
-      senderUserId: event.user,
-      text: event.text,
-      mention,
-      ...(event.files ? { files: event.files } : {}),
+      channelId: normalized.event.channel,
+      messageTs: normalized.event.ts,
+      threadTs: normalized.event.thread_ts,
+      senderUserId: normalized.event.user,
+      text: normalized.event.text,
+      mention: normalized.mention,
+      ...(normalized.trigger ? { trigger: normalized.trigger } : {}),
+      ...(normalized.event.files ? { files: normalized.event.files } : {}),
     });
   } catch {
     return json({ error: "invalid_event" }, 400);
@@ -218,11 +215,19 @@ export async function acceptSlack(
     : "dispatch";
   if (
     payload.operation === "cancel" &&
-    !canCancelTask(payload.senderUserId, config.targetUserIds)
+    !canCancelTask(payload.senderUserId, config.controlUserIds)
   )
     return json({ action: "ignored", reason: "cancel_not_allowed" });
+  const authorBudgetMs = ADMISSION_BUDGET_MS - (Date.now() - start);
+  if (authorBudgetMs <= 0)
+    return json({ error: "author_unavailable", retryable: true }, 503);
   try {
-    const author = await lookupSlackAuthor(payload.senderUserId, config.slackReactionToken, fetchImpl);
+    const author = await lookupSlackAuthor(
+      payload.senderUserId,
+      config.slackReactionToken,
+      fetchImpl,
+      authorBudgetMs,
+    );
     if (author.isBot) return json({ action: "ignored", reason: "bot_author" });
   } catch (error) {
     console.warn("relay_author", {
@@ -236,6 +241,9 @@ export async function acceptSlack(
   const remainingBudgetMs = ADMISSION_BUDGET_MS - (Date.now() - start);
   if (remainingBudgetMs <= 0)
     return json({ error: "queue_unavailable", retryable: true }, 503);
+  const dedupSuffix = payload.trigger === "edit_mention" ? ":edit" : "";
+  const delaySeconds =
+    payload.operation === "dispatch" ? config.dispatchDelaySeconds : 0;
   try {
     const response = await fetchImpl(
       config.queueUrl + "/v2/publish/" + config.consumerUrl,
@@ -245,7 +253,7 @@ export async function acceptSlack(
           authorization: `Bearer ${config.queueToken}`,
           "content-type": "application/json",
           "Upstash-Deduplication-Id": digest(
-            config.consumerUrl + ":" + messageKey(payload),
+            config.consumerUrl + ":" + messageKey(payload) + dedupSuffix,
           ),
           "Upstash-Retries": "3",
           "Upstash-Timeout": "50s",
@@ -253,6 +261,7 @@ export async function acceptSlack(
             config.consumerUrl + ":" + threadKey(payload),
           ),
           "Upstash-Flow-Control-Value": "parallelism=1",
+          ...(delaySeconds > 0 ? { "Upstash-Delay": `${delaySeconds}s` } : {}),
         },
         body: JSON.stringify(payload),
         signal: AbortSignal.timeout(Math.min(QUEUE_PUBLISH_BUDGET_MS, remainingBudgetMs)),
@@ -329,7 +338,7 @@ export async function consumeQueue(
     : "dispatch";
   if (
     event.operation === "cancel" &&
-    !canCancelTask(event.senderUserId, config.targetUserIds)
+    !canCancelTask(event.senderUserId, config.controlUserIds)
   )
     return json({ action: "ignored", reason: "cancel_not_allowed" });
   const start = Date.now(),

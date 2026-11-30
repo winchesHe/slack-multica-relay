@@ -11,7 +11,10 @@ export interface RelayConfig extends ApiConfig {
   teamId: string;
   targetUserIds: Set<string>;
   targetSubteamIds: Set<string>;
+  controlUserIds: Set<string>;
   cancelKeywords: Set<string>;
+  allowEditMentionWake: boolean;
+  dispatchDelaySeconds: number;
   allowedChannelIds: Set<string>;
   allowAllChannels: boolean;
   blockedChannelIds: Set<string>;
@@ -39,6 +42,11 @@ export function loadRelayConfig(
   const targetSubteamIds = ids(env.SLACK_TARGET_SUBTEAM_IDS);
   if (!targetUserIds.size && !targetSubteamIds.size)
     throw new Error("missing_mention_target");
+  const controlUserIds = env.SLACK_CONTROL_USER_IDS?.trim()
+    ? ids(env.SLACK_CONTROL_USER_IDS)
+    : targetUserIds;
+  const allowEditMentionWake = boolFlag(env.SLACK_EDIT_MENTION_WAKE, true);
+  const dispatchDelaySeconds = boundedInt(env.SLACK_DISPATCH_DELAY_SECONDS, 0, 0, 15);
   const type = env.MULTICA_ASSIGNEE_TYPE?.trim() || "agent";
   if (type !== "agent" && type !== "squad") throw new Error("invalid_assignee_type");
   const targetId = env.MULTICA_ASSIGNEE_ID?.trim() || (type === "agent" ? env.MULTICA_AGENT_ID?.trim() : undefined);
@@ -58,7 +66,10 @@ export function loadRelayConfig(
     blockedSenderIds,
     targetUserIds,
     targetSubteamIds,
+    controlUserIds,
     cancelKeywords: cancelKeywords(env.SLACK_CANCEL_KEYWORDS),
+    allowEditMentionWake,
+    dispatchDelaySeconds,
     multicaApiBaseUrl: https(required(env, "MULTICA_API_BASE_URL")),
     multicaApiToken: required(env, "MULTICA_API_TOKEN"),
     multicaWorkspaceId: required(env, "MULTICA_WORKSPACE_ID"),
@@ -122,6 +133,30 @@ function cancelKeywords(value: string | undefined): Set<string> {
     .map((x) => x.trim().toLowerCase())
     .filter(Boolean);
   return new Set(keywords.length ? keywords : ["cancel", "取消"]);
+}
+
+function boolFlag(value: string | undefined, fallback: boolean): boolean {
+  const normalized = value?.trim().toLowerCase();
+  if (!normalized) return fallback;
+  if (normalized === "true" || normalized === "1" || normalized === "on")
+    return true;
+  if (normalized === "false" || normalized === "0" || normalized === "off")
+    return false;
+  throw new Error("invalid_boolean_config");
+}
+
+function boundedInt(
+  value: string | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const trimmed = value?.trim();
+  if (!trimmed) return fallback;
+  if (!/^\d+$/u.test(trimmed)) throw new Error("invalid_integer_config");
+  const parsed = Number.parseInt(trimmed, 10);
+  if (parsed < min || parsed > max) throw new Error("invalid_integer_config");
+  return parsed;
 }
 
 function extraRoutes(env: NodeJS.ProcessEnv): ExtraRouteConfig[] {

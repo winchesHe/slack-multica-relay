@@ -34,4 +34,13 @@ describe("Slack author lookup", () => {
     });
     await expect(lookupSlackAuthor("U1", "test", fetcher)).rejects.toMatchObject({ code: "request_failed" });
   });
+  it("caps timeout by caller remaining budget", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
+      Response.json({ ok: true, user: { id: "U1", is_bot: false } }),
+    );
+    await lookupSlackAuthor("U1", "test", fetcher, 120);
+    expect(timeout).toHaveBeenCalledWith(120);
+    timeout.mockRestore();
+  });
 });
