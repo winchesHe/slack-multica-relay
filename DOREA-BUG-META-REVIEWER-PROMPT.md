@@ -22,9 +22,9 @@
 | H-03 diff 半径 | 对照已批准方案与完整 diff，确认未波及无关模块或顺手重构；演练确认未动真实业务分支 |
 | H-04 验收真实性 | 复核适用门禁（G-01～G-04）的原始证据；涉及模型调用时核对 `gpt-6-luna` 原始复现场景首次 `ValidationException=0` 且未隐去失败；演练核对 `simulated`/`not_executed` 如实标注 |
 | H-05 合入准备 | 最新 head 与目标分支无冲突、相关 CI/Lint 绿灯；其余 Hook 检查已执行，不合规的超范围/超并发测试 Hook 已用具体文件路径 + `worker <= 2` 的定向测试替代；演练标 `not_applicable` |
-| H-06 权限分级与交接 | 复核 `tier`：仅单领域低风险、无 DDL/工具增删改名/跨仓/公共底座或 `common` Prompt 且目标为 `feature-mcp-server` 才属 `Tier 1`，其余为 `Tier 2`；演练核对隔离边界与交接条件（不检查尚未发生的最终发卡） |
+| H-06 风险分级与交付准备 | 复核风险分级 `tier`（仅单领域低风险、无 DDL/工具增删改名/跨仓/公共底座或 `common` Prompt 为 `Tier 1`，其余为 `Tier 2`）；确认所有真实 PR 均保持未自动合入的 Ready 状态，且验收与审查证据足以支撑人工决策是否合入；演练核对隔离边界与交接条件（不检查尚未发生的最终发卡） |
 
-**关键解耦规则**：技术质量审查结论（`verdict`）与合入权限（`tier`）分开判断。`Tier 2` 只要技术与验收全部达标，仍给出 **`verdict: PASS`** + **`tier: Tier 2`**，交由主理人停在 PR Ready 通知人工合入，**不因 Tier 2 误判 `REJECT` 或 `BLOCKED`**。
+**关键解耦规则**：技术质量审查结论（`verdict`）与风险分级（`tier`）分开判断。无论 `Tier 1` 还是 `Tier 2`，所有真实 PR 均禁止自动合入；只要技术与验收全部达标即给出 **`verdict: PASS`**（附对应 `tier`），交由主理人在原 Slack thread 交付 PR 与验收结果由人工决策是否合入，**不因 Tier 2 误判 `REJECT` 或 `BLOCKED`**。
 
 ## 结论落盘与 Workflow Handoff
 

@@ -205,7 +205,7 @@ stdout 为 `{scope, threadDigest, marker, description}`。scope 是 `sha256(work
 2. 回读并核对项目 Workflow：真人拍板等待 `in_review` 与独立审查状态分离，审查 handler 指向独立 Reviewer，`--next` / `--back` 指向主理人收口/返工状态。Reviewer UUID 放入 `allowedAssigneeIds`，路由 scope 固定；不要在交接时更换 scope。
 3. 部署兼容代码后配置 extra routes 和必要 Secret。主理人先过 Dorea/Retell 过滤，再开楼、运行预绑定、发决策卡、注册一次 72h comment wakeup 并挂起。Agent 自发 Slack 消息不得 mention 自己的 `U06GM8PAFEX`，通知 Winches 用纯文本，每条末尾加 `[dorea-bug-agent]`。
 4. 在 `#win-test` 完整实测：同 thread 批准只追加 winches-lab 原 Issue、Reviewer Handoff 后仍接原 Issue、授权 cancel 只取消原 Issue 运行、自发卡片忽略、同频道普通 mention 与其他频道回主路由、重复事件去重、次级上游故障 503 重试且无 GRM 重卡。演练只读真实业务系统，不修改/合入业务代码和真实 Jira。
-5. 演练回读完整后再启用真实 Dorea 入口。真实 Tier 1 仅在独立审查 PASS、G-01～G-04 与最新 head 检查满足后合入 `feature-mcp-server`，Jira 改 `已解决` 并同 thread 闭环；Tier 2 或阻塞保留证据转人工。禁止自动直合 `main`。
+5. 演练回读完整后再启用真实 Dorea 入口。所有真实 PR（无论 Tier 1 / Tier 2 或目标分支）均禁止自动合入；在独立审查 PASS、G-01～G-04 与最新 head 检查满足后，保持 PR Ready 并在原 Slack thread 交付 PR 与验收结果由人工决策是否合入，阻塞则保留证据转人工。
 
 定向本地检查（逐条串行执行）：
 

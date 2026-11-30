@@ -30,7 +30,7 @@ Relay 的事件准入、投递、任务映射与恢复是通用能力。本文�
 
 `scripts/bind-slack-thread.py` 使用 Python 3 标准库确定性生成 scope、首行 marker 与安全 payload；`--render-only` 只输出 JSON，`--apply --issue-id <UUID>` 通过 Multica CLI 保留原正文并写后回读，同 marker 幂等、不同 marker 拒绝覆盖。`allowedAssigneeIds` 允许同项目内的独立 Reviewer 接手，scope 保持主理人稳定值；自发卡片用 `[dorea-bug-agent]` 配合 `ignoreTextSubstrings` 防回流。
 
-独立 Prompt 真源为 [主理人](DOREA-BUG-LOOP-PROMPT.md) 与 [Meta-Reviewer](DOREA-BUG-META-REVIEWER-PROMPT.md)：Retell 入口排除、领域 Owner 拍板、G-01～G-04 验收、独立审查与 Tier 分级闭环。测试演练固定 `#win-test`，只读业务系统；真实 Tier 1 自动合入仅限 `feature-mcp-server`。配置字段、预绑定示例与上线检查见 [搭建手册](SETUP-GUIDE.zh-CN.md#a2-多路由与-dorea-预绑定)。文件变更不会自动配置部署或同步 Agent instructions。
+独立 Prompt 真源为 [主理人](DOREA-BUG-LOOP-PROMPT.md) 与 [Meta-Reviewer](DOREA-BUG-META-REVIEWER-PROMPT.md)：Retell 入口排除、领域 Owner 拍板、G-01～G-04 验收、独立审查与人工决策合入闭环。测试演练固定 `#win-test`，只读业务系统；所有真实 PR 均禁止自动合入，完成后将 PR 与验收结果交付原 Slack thread 由人工决策是否合入。配置字段、预绑定示例与上线检查见 [搭建手册](SETUP-GUIDE.zh-CN.md#a2-多路由与-dorea-预绑定)。文件变更不会自动配置部署或同步 Agent instructions。
 
 ## 本地验证
 
