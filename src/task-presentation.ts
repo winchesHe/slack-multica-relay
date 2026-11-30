@@ -58,6 +58,7 @@ export function compactEvent(event: SlackThreadEvent): SlackThreadEvent {
     messageTs: event.messageTs, threadTs: event.threadTs,
     senderUserId: event.senderUserId, text: event.text,
     mention: { type: event.mention.type, id: event.mention.id },
+    ...(event.trigger ? { trigger: event.trigger } : {}),
   };
   if (event.files === undefined) return rest;
   const files = Array.isArray(event.files) ? event.files : [];

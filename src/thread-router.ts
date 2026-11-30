@@ -13,6 +13,7 @@ import {
 } from "./multica-api.js";
 import type { ExtraRouteConfig } from "./config.js";
 import type { MentionMatch } from "./mentions.js";
+import type { TriggerSource } from "./inbound-policy.js";
 import { addSlackReaction, reactionErrorDetails } from "./reaction.js";
 import {
   cancelThread,
@@ -39,6 +40,7 @@ export interface SlackThreadEvent {
   files?: unknown;
   filesTruncated?: boolean;
   operation?: "dispatch" | "cancel";
+  trigger?: TriggerSource;
 }
 export interface ThreadRouterConfig extends ApiConfig {
   store: ThreadStore;
@@ -133,7 +135,11 @@ export async function routeSlackThreadEvent(
 ): Promise<ThreadRouteResult> {
   const scope = routeScope(config);
   const key = `relay:${scope}:thread:${digest(threadKey(event))}`;
-  const msgKey = `relay:${scope}:message:${digest(messageKey(event))}`;
+  const msgIdentity =
+    event.trigger === "edit_mention"
+      ? `${messageKey(event)}:edit`
+      : messageKey(event);
+  const msgKey = `relay:${scope}:message:${digest(msgIdentity)}`;
   const lockKey = key + ":lock",
     owner = randomUUID();
   if (!(await config.store.setIfAbsent(lockKey, owner, 120)))
@@ -276,7 +282,7 @@ export async function routeSlackThreadEvent(
       );
       return await finish("created");
     }
-    const messageMarker = `<!-- relay-message:${digest(messageKey(event))} -->`;
+    const messageMarker = `<!-- relay-message:${digest(msgIdentity)} -->`;
     const existingComment = await findComment(
       config,
       state.issueId,

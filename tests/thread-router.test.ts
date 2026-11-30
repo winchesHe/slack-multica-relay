@@ -403,3 +403,25 @@ describe("投递成功后的 reaction 诊断", () => {
     expect(JSON.stringify(warning.mock.calls)).not.toContain("private-response");
   });
 });
+
+describe("编辑补 @ 的消息去重边界", () => {
+  it("edit_mention 跟帖使用独立 :edit marker，重复投递幂等去重", async () => {
+    const f = fixture();
+    await routeSlackThreadEvent(root, f.config, f.fetcher);
+    const editedReply = {
+      ...root,
+      messageTs: "102.000001",
+      text: "<@U1> 编辑后补上 mention",
+      trigger: "edit_mention" as const,
+    };
+    expect((await routeSlackThreadEvent(editedReply, f.config, f.fetcher)).action).toBe("comment_persisted");
+    expect((await routeSlackThreadEvent(editedReply, f.config, f.fetcher)).action).toBe("duplicate");
+    expect(f.commentPosts).toBe(1);
+    expect(f.comments[0]!.content).toContain('"trigger": "edit_mention"');
+
+    // KV 失效后依然通过 :edit marker 恢复去重，不重复发评论。
+    f.config.store = new MemoryThreadStore();
+    expect((await routeSlackThreadEvent(editedReply, f.config, f.fetcher)).action).toBe("comment_persisted");
+    expect(f.commentPosts).toBe(1);
+  });
+});

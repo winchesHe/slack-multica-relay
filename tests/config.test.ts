@@ -56,3 +56,29 @@ describe("A2 次级路由配置", () => {
     ]) }).extraRoutes[0]?.ignoreTextSubstrings).toEqual([]);
   });
 });
+
+describe("入站可选配置解析", () => {
+  it("提供合理默认值并支持合法覆盖", () => {
+    const defaults = loadRelayConfig(env);
+    expect(defaults.controlUserIds).toEqual(defaults.targetUserIds);
+    expect(defaults.allowEditMentionWake).toBe(true);
+    expect(defaults.dispatchDelaySeconds).toBe(0);
+
+    const custom = loadRelayConfig({
+      ...env,
+      SLACK_CONTROL_USER_IDS: "U9, U10",
+      SLACK_EDIT_MENTION_WAKE: "false",
+      SLACK_DISPATCH_DELAY_SECONDS: "8",
+    });
+    expect([...custom.controlUserIds]).toEqual(["U9", "U10"]);
+    expect(custom.allowEditMentionWake).toBe(false);
+    expect(custom.dispatchDelaySeconds).toBe(8);
+  });
+
+  it("拒绝非法的布尔、延迟秒数或控制者 ID", () => {
+    expect(() => loadRelayConfig({ ...env, SLACK_EDIT_MENTION_WAKE: "maybe" })).toThrow("invalid_boolean_config");
+    expect(() => loadRelayConfig({ ...env, SLACK_DISPATCH_DELAY_SECONDS: "16" })).toThrow("invalid_integer_config");
+    expect(() => loadRelayConfig({ ...env, SLACK_DISPATCH_DELAY_SECONDS: "-1" })).toThrow("invalid_integer_config");
+    expect(() => loadRelayConfig({ ...env, SLACK_CONTROL_USER_IDS: "bad-id" })).toThrow("invalid_identifier");
+  });
+});

@@ -367,3 +367,154 @@ describe("Team configuration admission", () => {
     expect(f).not.toHaveBeenCalled();
   });
 });
+
+describe("入站增强：防自触发、app_mention、转发正文、编辑补 @、权限解耦与延迟投递", () => {
+  const deliveryHex = "b".repeat(64);
+  it("拦截自身回复与进度卡片，不触发 authors.info 或入队", async () => {
+    for (const [kind, reason] of [
+      ["delivery", "relay_reply"],
+      ["progress", "relay_progress"],
+    ] as const) {
+      const f = vi.fn<typeof fetch>();
+      const response = await acceptSlack(
+        request({
+          ...event,
+          blocks: [
+            { type: "section", text: { type: "mrkdwn", text: "<@U1> 回复" } },
+            { type: "context", block_id: `relay-${kind}-${deliveryHex}` },
+          ],
+        }),
+        env,
+        f,
+      );
+      expect(await response.json()).toEqual({ action: "ignored", reason });
+      expect(f).not.toHaveBeenCalled();
+    }
+  });
+
+  it("支持 app_mention 并拦截非对话型 subtype（如 channel_join）", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ messageId: "m-app" }));
+    const ok = await acceptHumanMessage(request({ ...event, type: "app_mention" }), env, f);
+    expect(await ok.json()).toEqual({ action: "accepted", queueMessageId: "m-app" });
+    expect(f).toHaveBeenCalledTimes(1);
+
+    const blocked = vi.fn<typeof fetch>();
+    const ignored = await acceptSlack(request({ ...event, subtype: "channel_join" }), env, blocked);
+    expect(await ignored.json()).toEqual({ action: "ignored" });
+    expect(blocked).not.toHaveBeenCalled();
+  });
+
+  it("转发卡片附件含目标 @ 时拼入正文并正常入队", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ messageId: "m-fwd" }));
+    const response = await acceptHumanMessage(
+      request({
+        ...event,
+        text: "帮忙看下",
+        attachments: [{ title: "原消息", text: "请 <@U1> 排查", is_share: true }],
+      }),
+      env,
+      f,
+    );
+    expect(response.status).toBe(200);
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body)).text).toBe(
+      "帮忙看下\n> 原消息\n> 请 <@U1> 排查",
+    );
+  });
+
+  it("编辑补 @ 唤醒使用独立 :edit 去重键，且消费端遵循 allowEditMentionWake", async () => {
+    const f = vi.fn<typeof fetch>(async () => Response.json({ messageId: "m-edit" }));
+    const normalResp = await acceptHumanMessage(request(event), env, f);
+    expect(normalResp.status).toBe(200);
+    const normalDedup = (f.mock.calls[0]?.[1]?.headers as Record<string, string>)["Upstash-Deduplication-Id"];
+
+    const editResp = await acceptHumanMessage(
+      request({
+        type: "message",
+        subtype: "message_changed",
+        channel: "C1",
+        previous_message: { ts: event.ts, user: "U2", text: "普通内容" },
+        message: {
+          ts: event.ts,
+          user: "U2",
+          text: "<@U1> test",
+          edited: { user: "U2", ts: "100.000010" },
+        },
+      }),
+      env,
+      f,
+    );
+    expect(editResp.status).toBe(200);
+    const editDedup = (f.mock.calls[1]?.[1]?.headers as Record<string, string>)["Upstash-Deduplication-Id"];
+    expect(editDedup).not.toBe(normalDedup);
+    const queued = JSON.parse(String(f.mock.calls[1]?.[1]?.body));
+    expect(queued.trigger).toBe("edit_mention");
+
+    const blockedFetch = vi.fn<typeof fetch>();
+    const policyChanged = await consumeQueue(
+      new Request(env.RELAY_CONSUMER_URL, { method: "POST", body: JSON.stringify(queued) }),
+      { ...env, SLACK_EDIT_MENTION_WAKE: "false" },
+      blockedFetch,
+    );
+    expect(await policyChanged.json()).toEqual({ action: "ignored", reason: "policy_changed" });
+    expect(blockedFetch).not.toHaveBeenCalled();
+
+    const invalidTrigger = await consumeQueue(
+      new Request(env.RELAY_CONSUMER_URL, {
+        method: "POST",
+        body: JSON.stringify({ ...queued, trigger: "unknown_trigger" }),
+      }),
+      env,
+      blockedFetch,
+    );
+    expect(await invalidTrigger.json()).toEqual({ action: "rejected", error: "invalid_event", retryable: false });
+  });
+
+  it("SLACK_CONTROL_USER_IDS 与目标 mention 解耦控制取消权限（含消费端复核）", async () => {
+    const f = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ messageId: "m-cancel" }));
+    const controlEnv = { ...env, SLACK_TARGET_USER_IDS: "", SLACK_TARGET_SUBTEAM_IDS: "S1", SLACK_CONTROL_USER_IDS: "U9" };
+    const allowed = await acceptHumanMessage(request({ ...event, user: "U9", text: "<!subteam^S1> cancel" }), controlEnv, f);
+    expect(allowed.status).toBe(200);
+    expect(JSON.parse(String(f.mock.calls[0]?.[1]?.body)).operation).toBe("cancel");
+
+    const denied = await acceptHumanMessage(request({ ...event, user: "U1", text: "<!subteam^S1> cancel" }), controlEnv, f);
+    expect(await denied.json()).toEqual({ action: "ignored", reason: "cancel_not_allowed" });
+
+    const consumerDenied = await consumeQueue(
+      new Request(env.RELAY_CONSUMER_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          teamId: "T1", channelId: "C1", senderUserId: "U1", messageTs: "102.000001", threadTs: "100.000001",
+          text: "<!subteam^S1> cancel", mention: { type: "subteam", id: "S1" }, operation: "cancel",
+        }),
+      }),
+      controlEnv,
+      vi.fn<typeof fetch>(),
+    );
+    expect(await consumerDenied.json()).toEqual({ action: "ignored", reason: "cancel_not_allowed" });
+  });
+
+  it("SLACK_DISPATCH_DELAY_SECONDS 仅延迟 dispatch，不延迟 cancel", async () => {
+    const f = vi.fn<typeof fetch>(async () => Response.json({ messageId: "m-delay" }));
+    const delayedEnv = { ...env, SLACK_DISPATCH_DELAY_SECONDS: "5" };
+    await acceptHumanMessage(request(event), delayedEnv, f);
+    expect((f.mock.calls[0]?.[1]?.headers as Record<string, string>)["Upstash-Delay"]).toBe("5s");
+
+    await acceptHumanMessage(request({ ...event, user: "U1", text: "<@U1> cancel" }), delayedEnv, f);
+    expect((f.mock.calls[1]?.[1]?.headers as Record<string, string>)["Upstash-Delay"]).toBeUndefined();
+  });
+
+  it("作者查询遵循剩余入站预算，超预算时直接返回 503", async () => {
+    let now = 10_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => {
+      const current = now;
+      now += ADMISSION_BUDGET_MS;
+      return current;
+    });
+    const f = vi.fn<typeof fetch>();
+    const response = await acceptSlack(request(event), env, f);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "author_unavailable", retryable: true });
+    expect(f).not.toHaveBeenCalled();
+    nowSpy.mockRestore();
+  });
+});
