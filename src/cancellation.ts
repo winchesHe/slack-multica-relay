@@ -7,7 +7,7 @@ import {
   listRelayMessageContents,
 } from "./multica-api.js";
 import { readTaskMessage } from "./task-presentation.js";
-import { clearOwnSlackReactions } from "./reaction.js";
+import { clearOwnSlackReactions, lookupSlackAuthUserId } from "./reaction.js";
 import type {
   SlackThreadEvent,
   ThreadState,
@@ -153,17 +153,26 @@ export async function cancelThread(
   )
     throw new Error("cancellation_new_run");
   if (!config.slackReactionToken) throw new Error("reaction_cleanup_failed");
-  for (const ts of [...cancellation.remainingMessages!]) {
-    await clearOwnSlackReactions(
+  const pendingMessages = [...cancellation.remainingMessages!];
+  if (pendingMessages.length > 0) {
+    // 单次取消清理流程复用同一 token 的 auth.test 身份，避免长线程每条消息重复外呼。
+    const authUserId = await lookupSlackAuthUserId(
       config.slackReactionToken,
-      event.channelId,
-      ts,
       fetchImpl,
     );
-    cancellation.remainingMessages = cancellation.remainingMessages!.filter(
-      (value) => value !== ts,
-    );
-    await save();
+    for (const ts of pendingMessages) {
+      await clearOwnSlackReactions(
+        config.slackReactionToken,
+        event.channelId,
+        ts,
+        fetchImpl,
+        authUserId,
+      );
+      cancellation.remainingMessages = cancellation.remainingMessages!.filter(
+        (value) => value !== ts,
+      );
+      await save();
+    }
   }
   return finish("cancelled");
 }

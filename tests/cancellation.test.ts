@@ -471,4 +471,17 @@ describe("Agent 与 Team 归属的取消兼容", () => {
       expect(f.cancelPosts()).toHaveLength(0);
     }
   });
+
+  it("清理同一线程多条消息的 reaction 时只调用一次 auth.test", async () => {
+    const f = fixture();
+    await f.route();
+    await f.route({ ...root, messageTs: "101.000001", text: "<@U1> 追问 1" });
+    await f.route({ ...root, messageTs: "102.000001", text: "<@U1> 追问 2" });
+    const result = await f.route({ ...cancel, messageTs: "103.000001" });
+    expect(result.action).toBe("cancelled");
+    expect(f.calls.filter((call) => call.endsWith("/auth.test"))).toHaveLength(1);
+    expect(f.reactions.get(root.messageTs)?.[0]?.users).not.toContain("U1");
+    expect(f.reactions.get("101.000001")?.[0]?.users).not.toContain("U1");
+    expect(f.reactions.get("102.000001")?.[0]?.users).not.toContain("U1");
+  });
 });

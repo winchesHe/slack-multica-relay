@@ -9,7 +9,7 @@ import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -24,14 +24,26 @@ def digest(value):
 def serialize(value, pretty=False):
     text = json.dumps(value, ensure_ascii=False, indent=2 if pretty else None,
                       separators=None if pretty else (",", ":"))
-    return text.replace("@", r"\u0040").replace("<", r"\u003c").replace(">", r"\u003e")
+    text = text.replace("@", r"\u0040").replace("<", r"\u003c").replace(">", r"\u003e")
+    return re.sub(r"(?i)(mention)://", r"\1\\u003a//", text)
 
 
 def quote_message(text):
     text = text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     text = re.sub(r"([\\`*_\[\]{}()!#|~])", r"\\\1", text)
+    text = re.sub(r"(?i)(mention)://", r"\1\\://", text)
     return "\n".join("> " + line for line in re.split(r"\r?\n", text))
+
+
+def build_slack_permalink(channel_id, message_ts, thread_ts):
+    parts = message_ts.split(".", 1)
+    sec = parts[0] if parts else "0"
+    frac = (parts[1] if len(parts) > 1 else "0").ljust(6, "0")[:6]
+    base = f"https://slack.com/archives/{channel_id}/p{sec}{frac}"
+    if message_ts != thread_ts:
+        return f"{base}?thread_ts={thread_ts}&cid={channel_id}"
+    return base
 
 
 def validate_body(body):
@@ -69,11 +81,11 @@ def render(args, body=""):
         time = timestamp.strftime("%Y-%m-%d %H:%M:%S") + "（Asia/Shanghai）"
     except (ValueError, OverflowError, OSError):
         time = "未知"
-    channel_url = "https://slack.com/app_redirect?" + urlencode({"team": args.team_id, "channel": args.channel_id})
+    permalink = build_slack_permalink(args.channel_id, args.root_ts, args.root_ts)
 
     def description(value):
         parts = [marker, "## Slack 原始消息", quote, "## 来源",
-                 f"- Slack 频道：[打开频道]({channel_url})", f"- 触发时间：{time}",
+                 f"- Slack 原消息：[打开消息]({permalink})", f"- 触发时间：{time}",
                  "- 附件：0 个", "## 事件上下文", PAYLOAD_START,
                  f"{fence}json\n{value}\n{fence}", PAYLOAD_END]
         result = "\n\n".join(parts).replace(marker + "\n\n", marker + "\n", 1)

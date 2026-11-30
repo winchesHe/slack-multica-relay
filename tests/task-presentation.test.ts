@@ -86,7 +86,7 @@ describe("task presentation", () => {
     expect(description.startsWith(marker + "\n")).toBe(true);
     expect(description).toContain("## Slack 原始消息");
     expect(description).toContain(
-      "https://slack.com/app_redirect?team=T1&channel=C1",
+      "https://slack.com/archives/C1/p1788750611844939",
     );
     expect(description).toContain("2026-09-07 11:10:11");
     expect(description).toContain("附件：1 个");
@@ -101,10 +101,18 @@ describe("task presentation", () => {
   });
   it("keeps user Markdown and payload marker text out of the document structure", () => {
     const text =
-      "\n## 假标题\n````\n<!-- /relay-payload -->\n[link](javascript:alert(1))";
-    const description = formatTaskDescription({ ...event, text }, marker, true);
+      "\n## 假标题\n````\n<!-- /relay-payload -->\n[link](javascript:alert(1))\n[@Bot](mention://agent/abc)";
+    const description = formatTaskDescription(
+      { ...event, messageTs: "1788750612.844939", text },
+      marker,
+      true,
+    );
     expect(description).toContain("## Slack thread 后续消息");
+    expect(description).toContain(
+      "https://slack.com/archives/C1/p1788750612844939?thread_ts=1788750611.844939&cid=C1",
+    );
     expect(description).not.toContain("\n## 假标题");
+    expect(description).not.toContain("mention://");
     expect(description).toContain("`````json\n");
     expect(readTaskMessage(description)).toMatchObject({ text });
   });
