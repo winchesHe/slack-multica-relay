@@ -76,15 +76,29 @@ export function compactEvent(event: SlackThreadEvent): SlackThreadEvent {
 }
 
 function quoteMessage(text: string): string {
-  // 原文只作为引用展示，不让消息里的 HTML、围栏或链接语法改写描述结构。
+  // 原文只作为引用展示，不让消息里的 HTML、围栏、链接或 mention:// 语法改写描述结构。
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/[\\`*_[\]{}()!#|~]/g, "\\$&")
+    .replace(/mention:\/\//giu, (match) => `${match.slice(0, 7)}\\://`)
     .split(/\r?\n/)
     .map((line) => `> ${line}`)
     .join("\n");
+}
+
+function buildSlackPermalink(
+  channelId: string,
+  messageTs: string,
+  threadTs: string,
+): string {
+  const [sec = "0", frac = "0"] = messageTs.split(".");
+  const p = `p${sec}${frac.padEnd(6, "0").slice(0, 6)}`;
+  const base = `https://slack.com/archives/${channelId}/${p}`;
+  return messageTs !== threadTs
+    ? `${base}?thread_ts=${threadTs}&cid=${channelId}`
+    : base;
 }
 
 export function formatTaskDescription(
@@ -108,15 +122,17 @@ export function formatTaskDescription(
         hourCycle: "h23",
       }).format(date) + "（Asia/Shanghai）"
     : "未知";
-  const channelUrl =
-    "https://slack.com/app_redirect?" +
-    new URLSearchParams({
-      team: event.teamId,
-      channel: event.channelId,
-    });
+  const permalink = buildSlackPermalink(
+    event.channelId,
+    event.messageTs,
+    event.threadTs,
+  );
   const envelope = { eventPayload: payload, ...(replyContext ? { replyContext } : {}) };
   const serialize = (indent?: number) => JSON.stringify(envelope, null, indent)
-    .replace(/@/g, "\\u0040").replace(/</g, "\\u003c").replace(/>/g, "\\u003e");
+    .replace(/@/g, "\\u0040")
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/mention:\/\//giu, (match) => `${match.slice(0, 7)}\\u003a//`);
   const compact = serialize();
   if (Buffer.byteLength(compact) > 48 * 1024) throw new Error("relay_payload_too_large");
   const json = serialize(2);
@@ -131,7 +147,7 @@ export function formatTaskDescription(
     followup ? "## Slack thread 后续消息" : "## Slack 原始消息",
     quoteMessage(decodeSlack(clip(event.text, 4096))) + (Buffer.byteLength(event.text) > 4096 ? "\n> （展示已截断，完整请求见数据区）" : ""),
     "## 来源",
-    `- Slack 频道：[打开频道](${channelUrl})`,
+    `- Slack 原消息：[打开消息](${permalink})`,
     `- 触发时间：${time}`,
     `- 附件：${Array.isArray(payload.files) ? payload.files.length : 0}${payload.filesTruncated ? "+" : ""} 个`,
     "## 事件上下文",

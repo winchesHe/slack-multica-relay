@@ -184,8 +184,8 @@ export async function routeSlackThreadEvent(
     const finish = async (
       action: "created" | "comment_persisted" | "duplicate",
     ): Promise<ThreadRouteResult> => {
-      // 添加和取消清理共用线程锁，避免迟到的启动 reaction 出现在已取消任务上。
-      if (config.slackReactionToken && config.slackReactionName) {
+      // 添加和取消清理共用线程锁，避免迟到的启动 reaction 出现在已取消任务上；重复投递跳过冗余外呼。
+      if (action !== "duplicate" && config.slackReactionToken && config.slackReactionName) {
         try {
           await addSlackReaction(
             config.slackReactionToken,

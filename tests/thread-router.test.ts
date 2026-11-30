@@ -402,6 +402,23 @@ describe("投递成功后的 reaction 诊断", () => {
     });
     expect(JSON.stringify(warning.mock.calls)).not.toContain("private-response");
   });
+
+  it("重复投递命中 duplicate 时跳过冗余 reactions.add 外呼", async () => {
+    const f = fixture();
+    let reactionCalls = 0;
+    f.config.slackReactionToken = "test-token";
+    f.config.slackReactionName = "eyes";
+    const fetcher: typeof fetch = (input, init) => {
+      if (String(input).endsWith("/reactions.add")) {
+        reactionCalls++;
+        return Promise.resolve(Response.json({ ok: true }));
+      }
+      return f.fetcher(input, init);
+    };
+    expect((await routeSlackThreadEvent(root, f.config, fetcher)).action).toBe("created");
+    expect((await routeSlackThreadEvent(root, f.config, fetcher)).action).toBe("duplicate");
+    expect(reactionCalls).toBe(1);
+  });
 });
 
 describe("编辑补 @ 的消息去重边界", () => {
