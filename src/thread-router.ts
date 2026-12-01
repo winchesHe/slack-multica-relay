@@ -28,6 +28,10 @@ import {
   readTaskMessage,
   compactEvent,
 } from "./task-presentation.js";
+import {
+  fetchSlackThreadContext,
+  type SlackThreadContext,
+} from "./thread-context.js";
 
 export interface SlackThreadEvent {
   teamId: string;
@@ -47,6 +51,7 @@ export interface ThreadRouterConfig extends ApiConfig {
   existingThreadOnly?: boolean;
   slackReactionToken?: string;
   slackReactionName?: string;
+  slackReadToken?: string;
 }
 export interface ThreadState {
   version: 2;
@@ -101,6 +106,7 @@ export async function routeSlackThreadEventWithExtraRoutes(
       ...route, store: config.store, existingThreadOnly: true,
       slackReactionToken: config.slackReactionToken,
       slackReactionName: config.slackReactionName,
+      slackReadToken: config.slackReadToken,
     };
     const scope = routeScope(extraConfig);
     const hash = digest(threadKey(event));
@@ -207,12 +213,33 @@ export async function routeSlackThreadEvent(
     const prepare = async (descriptionMarker: string, followup: boolean): Promise<string> => {
       const preparedKey = msgKey + ":envelope";
       const previous = await config.store.get(preparedKey);
-      const envelope = previous
-        ? JSON.parse(previous) as { eventPayload: SlackThreadEvent; replyContext: SlackReplyContext }
-        : { eventPayload: compactEvent(event), replyContext: await getSlackReplyContext(config, fetchImpl) };
+      let envelope: {
+        eventPayload: SlackThreadEvent;
+        replyContext: SlackReplyContext;
+        threadContext?: SlackThreadContext;
+      };
+      if (previous) {
+        envelope = JSON.parse(previous);
+      } else {
+        const [replyContext, threadContext] = await Promise.all([
+          getSlackReplyContext(config, fetchImpl),
+          fetchSlackThreadContext(config.slackReadToken, event, fetchImpl),
+        ]);
+        envelope = {
+          eventPayload: compactEvent(event),
+          replyContext,
+          ...(threadContext.status !== "skipped" ? { threadContext } : {}),
+        };
+      }
       // Freeze the event, not its role as an Issue or comment: a rejected first
       // create can be overtaken by a follow-up before it is retried.
-      const description = formatTaskDescription(envelope.eventPayload, descriptionMarker, followup, envelope.replyContext);
+      const description = formatTaskDescription(
+        envelope.eventPayload,
+        descriptionMarker,
+        followup,
+        envelope.replyContext,
+        envelope.threadContext,
+      );
       if (!previous)
         await config.store.set(preparedKey, JSON.stringify(envelope), 24 * 60 * 60);
       return description;

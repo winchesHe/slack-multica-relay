@@ -1,32 +1,52 @@
 ---
 name: multica-final-reply
-description: 在 Multica 的 Slack Task Router 需要向原线程发送已获授权的最终答复时使用，涵盖成功、失败、阻塞和部分完成；整理当前运行的统计与成果证据，组织正文和 Footer，并通过现有 Slack Skill 发送。
+description: 在 Multica 的 Slack Task Router 需要向原线程发送已获授权的最终答复时使用，涵盖成功、失败、阻塞和部分完成；用标准 Markdown 撰写正文并通过一键脚本完成统计采集、Footer 组装与发送。
 ---
 
 # Multica 最终回复
 
-仅供 Multica 的 Slack Task Router 使用。本轮需要向原线程发送已获授权的最终答复时调用，包括成功、失败、阻塞和部分完成。是否需要回复遵循 Agent Prompt 的判断与静默条件。此 Skill 指导回复内容，`scripts/run_context.py` 只读整理资料；最终发送统一使用现有 slack Skill。
+仅供 Multica 的 Slack Task Router 使用。本轮需要向原线程发送已获授权的最终答复时调用（成功、失败、阻塞、部分完成均适用）；是否介入遵循 Agent Prompt。
 
-## 回复流程
+## 一键发送流程（1 轮完成，无需 `--dry-run`）
 
-1. 读取目标环境的 slack Skill，以及 [个人回复风格](references/reply-style.md) 和 [Emoji 使用指南](references/emoji-guide.md)。按个人风格组织结论、实际完成的动作、必要证据和未完成事项；需要更多自定义表情时才检索本地完整目录，不逐次联网拉取。PR Review 任务另读 [PR Review 回执](references/pr-review-receipt.md)。
-2. 执行 `python3 <本 Skill 路径>/scripts/run_context.py --issue <当前 Issue UUID> --output <任务私有目录/context.json>`。脚本按真实 `MULTICA_TASK_ID` 采集当前 run、Agent 配置和日志，输出统计、成果证据与任务链接。任务编号缺失时自动查询；工作区 slug 和网页地址优先读取运行环境的 `FINAL_REPLY_WORKSPACE_SLUG`、`FINAL_REPLY_APP_URL`，缺失时再查工作区和 CLI 配置。已有值可通过 `--issue-identifier`、`--workspace-slug`、`--app-url` 传入，优先使用。信息仍不完整时省略链接，继续返回统计。脚本不选择其他 run，不轮询等日志补齐。
-3. 采集成功时读取输出，根据业务任务从 `code_evidence` 的调用与结果中提取实际处理的 PR、仓库和分支。证据是候选，不等于已完成的成果；排除仅讨论、示例及失败操作。缺失或截断的输出不能当完整证据，必要时按 github-workflow 只读补查。没有 PR 的分支也可展示，但必须有明确的仓库归属和实际分支证据。采集失败或输出不可用时，跳过该输出，依据本轮已有业务证据继续后续组装与发送；省略无法核验的统计和成果字段，不伪造数据、不读取其他 run 或遗留输出补值，不为补齐 Footer 反复重试。辅助采集失败不阻断已获授权的最终答复；原线程、User 身份和发送预检仍须满足下述要求。
-4. 读取 [Footer 展示](references/footer-display.md)，分别组装正文、Footer 与同信息的 fallback。Footer 的 `context.elements` 文本对象必须使用 `mrkdwn`，链接使用 `<URL|标题>`，分支使用行内代码；不要直接复用 fallback 的“编号 + 裸 URL”。发送前核对实际 blocks 文件：文本类型、链接包装及目标均正确，编号旁不重复裸 URL；dry-run 成功不能代替此检查。
-5. 按 slack Skill 的发送流程，以 User actor 向 `eventPayload.channelId` 和根线程时间戳 `eventPayload.threadTs` 指定的原 thread 一次发送完整消息。直接使用它的 `send --as user --channel ... --thread-ts ... --text-file ... --blocks-file ...`，预检与确认参数以该 Skill 当前版本为准。发送成功后结束，不再追加或更新 Footer。结果不明时先回读原线程，遵守 Slack Skill 的失败处理规则，不自动重发。
+1. **直接撰写标准 Markdown 正文**（写入任务临时文件，如 `reply.md`）：
+   - **语气与结构**：默认中文，像熟悉业务的同事在 Slack 说话。第一句直接给结论或结果，省掉客套、复述需求和“我来帮你”；简单事一两句说清，复杂事先结论后关键证据；短句/列表项末尾默认省略句号；不复述工具调用流水账；不重复 Footer 里的统计和 PR 链接；不固定追加“需要我继续吗”。
+   - **Markdown 语法**：用 `**粗体**`、`[对象名](URL)`（不要裸贴 URL 或混入 `<URL|标题>`）、标准列表、反引号代码和 `:emoji:`。**不要手写 Block Kit JSON 或 fallback 文本**，脚本会自动编译、校验语法并保留 Slack 通知门禁。
+   - **PR Review 任务**：先按需读 [PR Review 回执](references/pr-review-receipt.md)，只发简短回执（结论、各级问题数、review 链接）。
+2. **执行一键发送脚本**（脚本在发送前一刻自动并发采集 `run_context`、组装 `markdown` block + `context` Footer + `fallback` 并以 `user` 身份直发原 thread）：
 
-发送身份固定为 User，不因 Bot 未安装或发送失败改用 Bot。当前任务已获授权的普通最终答复无需再次确认发送；本 Skill 不决定是否介入、不扩大业务操作权限，静默条件及外部写入授权遵循 Agent Prompt。
+```bash
+python3 <本 Skill 路径>/scripts/send_reply.py \
+  --issue <当前 Issue UUID> \
+  --issue-identifier <如 GRM-2297> \
+  --channel <eventPayload.channelId> \
+  --thread-ts <eventPayload.threadTs> \
+  --body-file <reply.md>
+```
 
-Agent 配置 `FINAL_REPLY_APP_URL` 为网页根地址、`FINAL_REPLY_WORKSPACE_SLUG` 为工作区 slug，供任务隔离环境使用。资料脚本依赖已认证的 Multica CLI，以及 `MULTICA_SERVER_URL`、`MULTICA_WORKSPACE_ID`、`MULTICA_TASK_ID`。发送凭据、身份预检、消息格式和错误处理全部遵循现有 slack Skill；本 Skill 不提供发送脚本、回执存储或消息更新服务。
+- 本轮实际创建或推送了 PR 时追加 `--pr 'owner/repo#编号:分支名'`（可重复）；仅有分支无 PR 时追加 `--branch 'owner/repo:分支名'`（排除仅讨论或失败的 PR）。
+- 发送身份固定为 User；已获授权的原线程回复**直接发送，不要先跑 `--dry-run`**。
+- 发送成功后立即结束，不再追加或更新 Footer；若返回 `operation_status=unknown`，先回读原线程确认是否已发出，绝不自动重发。
+- 若需回写 Multica Issue 评论，只写简短结论与 Slack 回复链接，不要贴本地 `file://` 路径。
 
-## References
+## 常用 Emoji 速查（直接选用，无需查目录）
 
-以下路径相对于本 SKILL.md。按读取时机加载对应文件，再执行其规则；不把整份 references 目录一次性读入上下文。
+日常回复默认自然配 1 个贴合语境的表情（严肃事故/隐私安全问题保持克制）：
 
-| 文件 | 内容 | 读取时机 |
-| --- | --- | --- |
-| [个人回复风格](references/reply-style.md) | 语气、篇幅、标点和结论表达 | 每次撰写最终正文前必读 |
-| [Emoji 使用指南](references/emoji-guide.md) | 本人上传的常用表情、适用语境和选择方式 | 每次撰写最终正文前必读 |
-| [PR Review 回执](references/pr-review-receipt.md) | 审查结论、问题数量、review 链接及未完成状态的回执规则 | 当前任务涉及 PR Review 或复审时必读，包括审查未完成或写回失败的情况 |
-| [Footer 展示](references/footer-display.md) | 统计口径、模型来源、PR/分支布局和缺失字段处理 | 每次组装 Footer 与 fallback 前必读 |
-| [完整 Emoji 目录](references/emoji-catalog.json) | 工作区表情名称、图片地址、别名状态和停用项 | 常用指南不足以选出合适表情时，按名称检索少量条目；不整份加载，不逐次联网刷新 |
+| 语境 | 常用表情 |
+| --- | --- |
+| 简单问答、事实解释、已完成 | `:gude:`、`:lark_smile:`、`:lark_ai_nailed_it_zh_v2:`、`:bug_celebrate:` |
+| 阶段/部分完成 | `:lark_checkmark:` |
+| 收到、理解 | `:shoudao:`、`:mingbai:` |
+| 排查分析、取舍、待澄清 | `:fluent-thinking-3d:`、`:think:`、`:naotou_dan:`、`:wenhao:` |
+| 发现线索、提醒风险 | `:bug_eyes:`、`:lark_attention:` |
+| Review 认可 / 推进协作 | `:lark_lgtm_v3:`、`:lark_thumbsup_v2:`、`:bug_running:`、`:lark_gogogo_v4:` |
+| 感谢、轻松闲聊、小遗憾 | `:bug_flower:`、`:lark_clap:`、`:lark_grin:`、`:lark_wow:`、`:bug_cry_1:` |
+
+## 按需 References（默认不读）
+
+| 文件 | 读取时机 |
+| --- | --- |
+| [PR Review 回执](references/pr-review-receipt.md) | 仅 PR Review / 复审任务读取 |
+| [Footer 展示](references/footer-display.md) | 仅排查或调整 Footer 口径时读取（`send_reply.py` 已内置全部规则） |
+| [完整 Emoji 目录](references/emoji-catalog.json) | 仅常用表完全不适用时按需检索，不整份读取 |

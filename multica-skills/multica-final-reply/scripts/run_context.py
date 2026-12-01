@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """只读采集 Multica 当前运行，提取统计和 PR／分支工具证据。"""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 import json
 import os
@@ -39,7 +40,7 @@ def scope(env):
     return {key: env[key] for key in keys}
 
 
-def snapshot(issue, env):
+def snapshot(issue, env, *, parallel=False):
     identity = scope(env)
     cli = ["multica", "--server-url", identity["MULTICA_SERVER_URL"],
            "--workspace-id", identity["MULTICA_WORKSPACE_ID"]]
@@ -53,21 +54,37 @@ def snapshot(issue, env):
     model = None
     service_tier = None
     agent_id = run.get("agent_id")
-    if agent_id:
+
+    def fetch_agent():
+        if not agent_id:
+            return None
         try:
-            agent = query(cli + ["agent", "get", agent_id, "--output", "json"])
-            if isinstance(agent, dict) and agent.get("id") == agent_id and agent.get("workspace_id") == identity["MULTICA_WORKSPACE_ID"]:
-                candidate = agent.get("model")
-                if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}", candidate.strip()):
-                    model = candidate.strip()
-                    if agent.get("service_tier") in ("priority", "default"):
-                        service_tier = agent["service_tier"]
+            return query(cli + ["agent", "get", agent_id, "--output", "json"])
         except RunContextError:
-            pass
-    try:
-        messages = query(cli + ["issue", "run-messages", run["id"], "--issue", issue, "--output", "json"])
-    except RunContextError:
-        messages = []
+            return None
+
+    def fetch_messages():
+        try:
+            return query(cli + ["issue", "run-messages", run["id"], "--issue", issue, "--output", "json"])
+        except RunContextError:
+            return []
+
+    if parallel and agent_id:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            agent_fut = pool.submit(fetch_agent)
+            msgs_fut = pool.submit(fetch_messages)
+            agent = agent_fut.result()
+            messages = msgs_fut.result()
+    else:
+        agent = fetch_agent()
+        messages = fetch_messages()
+
+    if isinstance(agent, dict) and agent.get("id") == agent_id and agent.get("workspace_id") == identity["MULTICA_WORKSPACE_ID"]:
+        candidate = agent.get("model")
+        if isinstance(candidate, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}", candidate.strip()):
+            model = candidate.strip()
+            if agent.get("service_tier") in ("priority", "default"):
+                service_tier = agent["service_tier"]
     captured = datetime.now(timezone.utc).isoformat()
     # 不保存发起人、邮箱、完整任务正文等与统计无关的 run 字段。
     selected = {key: run[key] for key in ("id", "issue_id", "workspace_id", "agent_id", "started_at", "status") if key in run}
@@ -92,7 +109,7 @@ def valid_messages(data):
 
 
 def words(message):
-    if message.get("tool") != "exec_command":
+    if message.get("tool") not in ("exec_command", "run_command"):
         return []
     value = message.get("input") or {}
     command = value.get("command", value.get("cmd", ""))
@@ -106,6 +123,27 @@ def words(message):
         return parsed
     except (ValueError, TypeError):
         return []
+
+
+def read_file_skill_name(message):
+    if message.get("tool") != "read_file":
+        return None
+    value = message.get("input") or {}
+    path = value.get("Path") or value.get("path")
+    if isinstance(path, str) and re.fullmatch(r"(?:/|~/)[^*?\[\]]+/SKILL\.md", path):
+        name = Path(path).parent.name
+        if re.fullmatch(r"[A-Za-z0-9_.-]+", name):
+            return name
+    return None
+
+
+def is_read_file_success(output):
+    if not isinstance(output, str):
+        return False
+    stripped = output.strip()
+    if re.fullmatch(r"\d+\s+lines?,\s+\d+\s+bytes?", stripped):
+        return True
+    return bool(loaded_names(output, 1))
 
 
 def skill_paths(message):
@@ -134,17 +172,29 @@ def loaded_names(output, count):
 
 def skill_names(messages):
     names = set()
+    # Antigravity 等运行时带 call_id 且使用 read_file（输出为行数/字节摘要），按 call_id 精确配对。
+    read_file_calls = {}
     calls, results = [], []
     for message in messages:
+        cid = message.get("call_id")
         if message["type"] == "tool_use":
+            rf_name = read_file_skill_name(message)
+            if rf_name and isinstance(cid, str) and cid:
+                read_file_calls[cid] = rf_name
+                continue
             calls.append(message)
         elif message["type"] == "tool_result":
+            if isinstance(cid, str) and cid in read_file_calls:
+                rf_name = read_file_calls.pop(cid)
+                if is_read_file_success(message.get("output")):
+                    names.add(rf_name)
+                continue
             results.append(message)
         else:
             continue
         if not calls or len(results) != len(calls):
             continue
-        # API 没有 call_id。等待并行批次收齐，按实际 frontmatter 与请求路径
+        # 无 call_id 的运行时（如 Codex）等待并行批次收齐，按实际 frontmatter 与请求路径
         # 关联 Skill；不按返回顺序配对，也不让无关搜索清空已确认的名称。
         reads = [(call, skill_paths(call)) for call in calls]
         for result in results:
@@ -195,7 +245,9 @@ def code_evidence(messages):
     evidence = []
     pending = []
     selected = {}
+    selected_by_call_id = {}
     for message in messages:
+        cid = message.get("call_id")
         if message["type"] == "tool_use":
             pending.append(message)
             command = words(message)
@@ -207,9 +259,23 @@ def code_evidence(messages):
                 row = {"call_seq": message["seq"], "command": shlex.join(command)}
                 evidence.append(row)
                 selected[message["seq"]] = row
+                if isinstance(cid, str) and cid:
+                    selected_by_call_id[cid] = row
         elif message["type"] == "tool_result":
+            if isinstance(cid, str) and cid in selected_by_call_id:
+                row = selected_by_call_id.pop(cid)
+                output = message.get("output")
+                if isinstance(output, str):
+                    truncated = (
+                        bool(message.get("output_truncated"))
+                        or len(output) > 4000
+                        or "output was truncated due to being too long" in output
+                    )
+                    row.update(result_seq=message["seq"], output=output[:4000], output_truncated=truncated)
+                pending = [call for call in pending if call.get("call_id") != cid]
+                continue
             candidates = [call for call in pending if call.get("tool") == message.get("tool")]
-            # API 没有 call_id；并发或不相邻时保留调用证据，不猜结果归属。
+            # 无 call_id 时并发或不相邻仅保留调用证据，不猜结果归属。
             if len(pending) == 1 and candidates and candidates[0]["seq"] + 1 == message["seq"]:
                 row = selected.get(candidates[0]["seq"])
                 output = message.get("output")
@@ -220,7 +286,7 @@ def code_evidence(messages):
     return evidence
 
 
-def link_context(data, identifier=None, workspace_slug=None, app_url=None, env=None):
+def link_context(data, identifier=None, workspace_slug=None, app_url=None, env=None, *, parallel=False):
     env = env or {}
     if workspace_slug is None:
         workspace_slug = env.get("FINAL_REPLY_WORKSPACE_SLUG")
@@ -229,30 +295,58 @@ def link_context(data, identifier=None, workspace_slug=None, app_url=None, env=N
     identity = data["scope"]
     cli = ["multica", "--server-url", identity["MULTICA_SERVER_URL"],
            "--workspace-id", identity["MULTICA_WORKSPACE_ID"]]
-    if identifier is None:
+
+    def fetch_identifier():
         try:
             issue = query(cli + ["issue", "get", data["run"]["issue_id"], "--output", "json"])
             if (isinstance(issue, dict) and issue.get("id") == data["run"]["issue_id"]
                     and issue.get("workspace_id") == identity["MULTICA_WORKSPACE_ID"]):
-                identifier = issue.get("identifier")
+                return issue.get("identifier")
         except RunContextError:
             pass
-    if workspace_slug is None:
+        return None
+
+    def fetch_workspace_slug():
         try:
             workspace = query(cli + ["workspace", "get", identity["MULTICA_WORKSPACE_ID"], "--output", "json"])
             if isinstance(workspace, dict) and workspace.get("id") == identity["MULTICA_WORKSPACE_ID"]:
-                workspace_slug = workspace.get("slug")
+                return workspace.get("slug")
         except RunContextError:
             pass
-    if app_url is None:
+        return None
+
+    def fetch_app_url():
         try:
             # config show 暂无 JSON 输出；只读取完整配置键，不把 API 地址猜成网页地址。
             config = query(cli + ["config", "show"], text=True)
             values = dict(re.findall(r"^(server_url|app_url):[ \t]*(.+)$", config, re.M))
             if values.get("server_url", "").strip().rstrip("/") == identity["MULTICA_SERVER_URL"].rstrip("/"):
-                app_url = values.get("app_url", "").strip()
+                return values.get("app_url", "").strip()
         except RunContextError:
             pass
+        return None
+
+    tasks = {}
+    if identifier is None:
+        tasks["identifier"] = fetch_identifier
+    if workspace_slug is None:
+        tasks["workspace_slug"] = fetch_workspace_slug
+    if app_url is None:
+        tasks["app_url"] = fetch_app_url
+
+    if parallel and len(tasks) > 1:
+        with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+            futs = {k: pool.submit(fn) for k, fn in tasks.items()}
+            results = {k: fut.result() for k, fut in futs.items()}
+    else:
+        results = {k: fn() for k, fn in tasks.items()}
+
+    if "identifier" in results:
+        identifier = results["identifier"]
+    if "workspace_slug" in results:
+        workspace_slug = results["workspace_slug"]
+    if "app_url" in results:
+        app_url = results["app_url"]
     return identifier, workspace_slug, app_url
 
 
