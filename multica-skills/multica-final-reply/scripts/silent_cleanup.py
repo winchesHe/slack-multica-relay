@@ -18,6 +18,15 @@ _CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
 _TS_RE = re.compile(r"^\d+\.\d{1,6}$")
 
 
+def _build_permalink(channel, ts, thread_ts=None):
+    sec, _, frac = ts.partition(".")
+    p_ts = f"p{sec}{frac.ljust(6, '0')[:6]}"
+    base = f"https://slack.com/archives/{channel}/{p_ts}"
+    if thread_ts and thread_ts != ts:
+        return f"{base}?thread_ts={thread_ts}&cid={channel}"
+    return base
+
+
 def _extract_reactions(payload):
     if not isinstance(payload, dict):
         return []
@@ -64,17 +73,14 @@ def run_cleanup(
     if isinstance(rem_json, dict) and isinstance(rem_json.get("actor"), dict):
         actor_user_id = rem_json["actor"].get("user_id")
 
-    # 回读同一消息确认当前身份已无该启动表情。
+    # 回读同一消息确认当前身份已无该启动表情（slack.py get 仅接受 --url）。
     get_cmd = [
         sys.executable,
         slack_script,
         "get",
-        "--channel", channel,
-        "--ts", ts,
+        "--url", _build_permalink(channel, ts, thread_ts),
         "--as", actor,
     ]
-    if thread_ts and thread_ts != ts:
-        get_cmd.extend(["--thread-ts", thread_ts])
     get_res = runner(get_cmd, capture_output=True, text=True, timeout=30)
     get_json = None
     try:

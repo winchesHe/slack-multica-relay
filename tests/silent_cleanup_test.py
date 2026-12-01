@@ -40,7 +40,8 @@ class SilentCleanupTests(unittest.TestCase):
         self.assertEqual(payload["status"], "cleaned")
         self.assertTrue(payload["verified"])
         self.assertEqual(len(calls), 2)
-        self.assertIn("--thread-ts", calls[1])
+        self.assertIn("--url", calls[1])
+        self.assertIn("https://slack.com/archives/C01TT9K995M/p1796106359182379?thread_ts=1796106269.923859&cid=C01TT9K995M", calls[1])
 
     def test_fails_if_reaction_still_present_for_actor(self):
         def fake_runner(cmd, **kwargs):
