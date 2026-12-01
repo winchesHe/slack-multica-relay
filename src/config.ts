@@ -135,7 +135,7 @@ function cancelKeywords(value: string | undefined): Set<string> {
     .split(",")
     .map((x) => x.trim().toLowerCase())
     .filter(Boolean);
-  return new Set(keywords.length ? keywords : ["cancel", "取消"]);
+  return new Set(keywords.length ? keywords : ["cancel", "取消", "stop", "/stop"]);
 }
 
 function boolFlag(value: string | undefined, fallback: boolean): boolean {

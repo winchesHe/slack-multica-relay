@@ -30,11 +30,16 @@ def _build_permalink(channel, ts, thread_ts=None):
 def _extract_reactions(payload):
     if not isinstance(payload, dict):
         return []
-    msg = payload.get("message")
-    if isinstance(msg, dict):
-        raw = msg.get("raw") if isinstance(msg.get("raw"), dict) else msg
-        if isinstance(raw.get("reactions"), list):
+    # slack.py get 返回顶层 reactions / raw.reactions；同时兼容嵌套在 message 下的结构。
+    candidates = [payload]
+    if isinstance(payload.get("message"), dict):
+        candidates.insert(0, payload["message"])
+    for container in candidates:
+        raw = container.get("raw") if isinstance(container.get("raw"), dict) else None
+        if raw and isinstance(raw.get("reactions"), list):
             return raw["reactions"]
+        if isinstance(container.get("reactions"), list):
+            return container["reactions"]
     return []
 
 
