@@ -23,6 +23,7 @@ export interface RelayConfig extends ApiConfig {
   blockedSenderIds: Set<string>;
   slackReactionToken: string;
   slackReactionName: string;
+  slackReadToken?: string;
   kvRestApiUrl: string;
   kvRestApiToken: string;
   queueUrl: string;
@@ -84,6 +85,8 @@ export function loadRelayConfig(
       /^:+|:+$/gu,
       "",
     ),
+    slackReadToken:
+      env.SLACK_READ_TOKEN?.trim() || env.SLACK_USER_TOKEN?.trim() || undefined,
     kvRestApiUrl: https(required(env, "KV_REST_API_URL")),
     kvRestApiToken: required(env, "KV_REST_API_TOKEN"),
     queueUrl: https(env.QSTASH_URL?.trim() || "https://qstash.upstash.io"),

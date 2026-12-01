@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""一键采集运行统计、组装 Slack Markdown Block + Footer + Fallback 并通过 slack Skill 发送。"""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPT_DIR))
+
+import run_context  # noqa: E402
+
+MAX_MARKDOWN_CHARS = 12000
+_CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
+_TS_RE = re.compile(r"^\d+\.\d{1,6}$")
+_PR_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*):(.+)$")
+_BRANCH_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+):(.+)$")
+_MRKDWN_LINK_RE = re.compile(r"<(https?://[^<>\s|]+)\|([^<>\n]+)>")
+_BARE_ANGLE_URL_RE = re.compile(r"<(https?://[^<>\s|]+)>")
+_CJK_PUNCT_URL_RE = re.compile(r"([：（，；、])(https?://\S+)")
+# CommonMark 边界保护：加粗末尾为标点且紧接文字，或开头为标点且前接文字时，补充空格避免露出字面 **。
+_BOLD_END_PUNCT_WORD_RE = re.compile(r"(\*\*[^*\n]+?[）)】」』》〉。，、；：！？!?.,;:])\*\*(?=[\u4e00-\u9fffA-Za-z0-9])")
+_WORD_BOLD_START_PUNCT_RE = re.compile(r"(?<=[\u4e00-\u9fffA-Za-z0-9])\*\*([（(【「『《〈][^*\n]+?\*\*)")
+
+
+class SendReplyError(Exception):
+    pass
+
+
+def _escape_mrkdwn(text):
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def format_duration_zh(seconds):
+    if not isinstance(seconds, int) or isinstance(seconds, bool) or not 0 <= seconds <= 604800:
+        return None
+    hours, rem = divmod(seconds, 3600)
+    minutes, secs = divmod(rem, 60)
+    if hours:
+        return f"{hours}小时{minutes}分{secs}秒"
+    if minutes:
+        return f"{minutes}分{secs}秒"
+    return f"{secs}秒"
+
+
+def _transform_non_code_inline(segment):
+    """只对行内非反引号片段做安全语法规范化，不改写代码内容。"""
+    parts = re.split(r"(`+[^`]*?`+)", segment)
+    out = []
+    for idx, part in enumerate(parts):
+        if idx % 2 == 1:
+            out.append(part)
+            continue
+        text = _MRKDWN_LINK_RE.sub(r"[\2](\1)", part)
+        text = _BARE_ANGLE_URL_RE.sub(r"\1", text)
+        text = _CJK_PUNCT_URL_RE.sub(r"\1 \2", text)
+        text = _BOLD_END_PUNCT_WORD_RE.sub(r"\1** ", text)
+        text = _WORD_BOLD_START_PUNCT_RE.sub(r" **\1", text)
+        out.append(text)
+    return "".join(out)
+
+
+def prepare_markdown_body(raw_body):
+    if not isinstance(raw_body, str) or not raw_body.strip():
+        raise SendReplyError("回复正文不能为空")
+    body = raw_body.replace("\r\n", "\n").strip()
+
+    lines = body.split("\n")
+    out_lines = []
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    for line in lines:
+        stripped = line.lstrip()
+        fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fence_match:
+            marker = fence_match.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif marker[0] == fence_char and len(marker) >= fence_len and stripped[len(marker):].strip() == "":
+                in_fence = False
+                fence_char = ""
+                fence_len = 0
+            out_lines.append(line)
+            continue
+        if in_fence:
+            out_lines.append(line)
+        else:
+            out_lines.append(_transform_non_code_inline(line))
+
+    if in_fence:
+        raise SendReplyError("Markdown 正文存在未闭合的代码围栏（``` 或 ~~~）")
+
+    normalized = "\n".join(out_lines)
+    if len(normalized) > MAX_MARKDOWN_CHARS:
+        raise SendReplyError(f"Markdown 正文超过 Slack 12,000 字符上限（当前 {len(normalized)} 字符）")
+    return normalized
+
+
+def parse_pr_specs(pr_specs, branch_specs):
+    prs = []
+    seen_urls = set()
+    for spec in pr_specs or []:
+        match = _PR_SPEC_RE.fullmatch(spec.strip())
+        if not match:
+            raise SendReplyError(f"PR 参数格式无效（需 owner/repo#编号:分支）：{spec}")
+        repo_full, num_str, branch = match.group(1), match.group(2), match.group(3).strip()
+        if not branch or len(branch) > 200 or re.search(r"[\r\n`<>]", branch):
+            raise SendReplyError(f"PR 分支名无效：{branch}")
+        number = int(num_str)
+        url = f"https://github.com/{repo_full}/pull/{number}"
+        if url in seen_urls:
+            continue
+        seen_urls.add(url)
+        prs.append({"repository": repo_full, "number": number, "branch": branch, "url": url})
+
+    branches = []
+    seen_branches = {(p["repository"], p["branch"]) for p in prs}
+    for spec in branch_specs or []:
+        match = _BRANCH_SPEC_RE.fullmatch(spec.strip())
+        if not match:
+            raise SendReplyError(f"分支参数格式无效（需 owner/repo:分支）：{spec}")
+        repo_full, branch = match.group(1), match.group(2).strip()
+        if not branch or len(branch) > 200 or re.search(r"[\r\n`<>]", branch):
+            raise SendReplyError(f"分支名无效：{branch}")
+        key = (repo_full, branch)
+        if key in seen_branches:
+            continue
+        seen_branches.add(key)
+        branches.append({"repository": repo_full, "branch": branch})
+
+    return prs, branches
+
+
+def build_footer(summary, prs, branches):
+    context_blocks = []
+    fallback_lines = []
+
+    stats = (summary or {}).get("statistics") or {}
+    mrkdwn_parts = []
+    fallback_parts = []
+
+    duration = format_duration_zh(stats.get("duration_seconds"))
+    if duration:
+        mrkdwn_parts.append(f":agent_time: {duration}")
+        fallback_parts.append(f"耗时 {duration}")
+
+    model = stats.get("model")
+    if isinstance(model, str) and model:
+        model_display = model
+        if stats.get("service_tier") == "priority":
+            model_display += " ⚡ fast"
+        mrkdwn_parts.append(f":agent_mdi_robot_outline_muted: {_escape_mrkdwn(model_display)}")
+        fallback_parts.append(f"模型：{model_display}")
+
+    tools = stats.get("tools")
+    if isinstance(tools, int) and not isinstance(tools, bool) and tools > 0:
+        mrkdwn_parts.append(f":agent_tool: {tools} tools")
+        fallback_parts.append(f"{tools} tools")
+
+    skills = stats.get("skills")
+    if isinstance(skills, int) and not isinstance(skills, bool) and skills > 0:
+        mrkdwn_parts.append(f":agent_skill: {skills} skills")
+        fallback_parts.append(f"{skills} skills")
+
+    issue_id = (summary or {}).get("issue_identifier")
+    issue_url = (summary or {}).get("issue_url")
+    if isinstance(issue_id, str) and issue_id and isinstance(issue_url, str) and issue_url:
+        mrkdwn_parts.append(f":agent_multica_muted: <{issue_url}|{_escape_mrkdwn(issue_id)}>")
+        fallback_parts.append(f"{issue_id} {issue_url}")
+
+    if mrkdwn_parts:
+        context_blocks.append({
+            "type": "context",
+            "elements": [{"type": "mrkdwn", "text": " · ".join(mrkdwn_parts)}],
+        })
+        fallback_lines.append(" · ".join(fallback_parts))
+
+    for pr in prs:
+        repo_short = pr["repository"].split("/", 1)[1]
+        branch_esc = _escape_mrkdwn(pr["branch"])
+        context_blocks.append({
+            "type": "context",
+            "elements": [{
+                "type": "mrkdwn",
+                "text": f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · `{branch_esc}` · <{pr['url']}|PR #{pr['number']}>",
+            }],
+        })
+        fallback_lines.append(f"{repo_short} · {pr['branch']} · PR #{pr['number']} {pr['url']}")
+
+    for item in branches:
+        repo_short = item["repository"].split("/", 1)[1]
+        branch_esc = _escape_mrkdwn(item["branch"])
+        context_blocks.append({
+            "type": "context",
+            "elements": [{
+                "type": "mrkdwn",
+                "text": f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · `{branch_esc}`",
+            }],
+        })
+        fallback_lines.append(f"{repo_short} · {item['branch']}")
+
+    return context_blocks, fallback_lines
+
+
+def build_payload(body_markdown, summary, prs, branches):
+    normalized = prepare_markdown_body(body_markdown)
+    footer_blocks, fallback_footer = build_footer(summary, prs, branches)
+    blocks = [{"type": "markdown", "text": normalized}, *footer_blocks]
+    fallback = normalized
+    if fallback_footer:
+        fallback = f"{normalized}\n\n" + "\n".join(fallback_footer)
+    return blocks, fallback
+
+
+def discover_slack_script(explicit=None, env=None):
+    env = env or os.environ
+    candidates = []
+    if explicit:
+        candidates.append(Path(explicit).expanduser())
+    if env.get("SLACK_SKILL_SCRIPT"):
+        candidates.append(Path(env["SLACK_SKILL_SCRIPT"]).expanduser())
+    home = Path.home()
+    candidates.extend([
+        home / ".gemini/config/skills/slack/scripts/slack.py",
+        home / ".agents/skills/slack/scripts/slack.py",
+        home / ".codex/skills/slack/scripts/slack.py",
+    ])
+    for path in candidates:
+        if path.is_file():
+            return str(path.resolve())
+    raise SendReplyError("未找到 slack Skill 的 scripts/slack.py，请通过 --slack-script 或 SLACK_SKILL_SCRIPT 指定")
+
+
+def collect_run_summary(issue, issue_identifier=None, workspace_slug=None, app_url=None, env=None):
+    env = env or os.environ
+    try:
+        data = run_context.snapshot(issue, env, parallel=True)
+        link_args = run_context.link_context(
+            data, issue_identifier, workspace_slug, app_url, env, parallel=True
+        )
+        return run_context.summarize(data, *link_args), None
+    except Exception as exc:  # noqa: BLE001 — 统计采集失败绝不阻断已获授权的最终回复
+        return None, str(exc) if isinstance(exc, run_context.RunContextError) else "运行统计采集失败，已省略统计"
+
+
+def send_via_slack_cli(
+    slack_script,
+    *,
+    channel,
+    thread_ts,
+    blocks,
+    fallback,
+    mention_mode=None,
+    allow_broadcast=False,
+    allow_usergroup_mention=False,
+    dry_run=False,
+    runner=subprocess.run,
+):
+    with tempfile.TemporaryDirectory(prefix="multica-final-reply-") as tmp:
+        os.chmod(tmp, 0o700)
+        blocks_path = Path(tmp) / "blocks.json"
+        fallback_path = Path(tmp) / "fallback.txt"
+        blocks_path.write_text(json.dumps(blocks, ensure_ascii=False, indent=2), encoding="utf-8")
+        fallback_path.write_text(fallback, encoding="utf-8")
+        os.chmod(blocks_path, 0o600)
+        os.chmod(fallback_path, 0o600)
+
+        cmd = [
+            sys.executable,
+            slack_script,
+            "send",
+            "--as", "user",
+            "--channel", channel,
+            "--thread-ts", thread_ts,
+            "--text-file", str(fallback_path),
+            "--blocks-file", str(blocks_path),
+        ]
+        if mention_mode:
+            cmd.extend(["--mention-mode", mention_mode])
+        if allow_broadcast:
+            cmd.append("--allow-broadcast")
+        if allow_usergroup_mention:
+            cmd.append("--allow-usergroup-mention")
+        if dry_run:
+            cmd.append("--dry-run")
+
+        result = runner(cmd, capture_output=True, text=True, timeout=60)
+        return result
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--issue", required=True, help="当前 Multica Issue UUID")
+    parser.add_argument("--channel", required=True, help="目标 Slack channel ID（C/G/D...）")
+    parser.add_argument("--thread-ts", required=True, help="根线程时间戳（例如 1796106269.923859）")
+    body_group = parser.add_mutually_exclusive_group(required=True)
+    body_group.add_argument("--body", default=None, help="标准 Markdown 正文")
+    body_group.add_argument("--body-file", default=None, help="UTF-8 标准 Markdown 正文文件路径")
+    parser.add_argument("--issue-identifier", default=None, help="已有任务编号（如 GRM-2297）")
+    parser.add_argument("--workspace-slug", default=None, help="工作区 slug（默认读 FINAL_REPLY_WORKSPACE_SLUG）")
+    parser.add_argument("--app-url", default=None, help="Multica 网页根地址（默认读 FINAL_REPLY_APP_URL）")
+    parser.add_argument("--pr", action="append", default=[], help="成果 PR，格式 owner/repo#编号:分支，可重复")
+    parser.add_argument("--branch", action="append", default=[], help="无 PR 的成果分支，格式 owner/repo:分支，可重复")
+    parser.add_argument("--slack-script", default=None, help="显式指定 slack.py 路径")
+    parser.add_argument("--mention-mode", choices=("resolve", "literal"), default=None)
+    parser.add_argument("--allow-broadcast", action="store_true")
+    parser.add_argument("--allow-usergroup-mention", action="store_true")
+    parser.add_argument("--dry-run", action="store_true", help="仅预检不发送")
+    parser.add_argument("--no-stats", action="store_true", help="跳过 run_context 采集")
+    args = parser.parse_args(argv)
+
+    try:
+        if not _CHANNEL_RE.fullmatch(args.channel.strip()):
+            raise SendReplyError(f"channel ID 格式无效：{args.channel}")
+        if not _TS_RE.fullmatch(args.thread_ts.strip()):
+            raise SendReplyError(f"thread_ts 格式无效：{args.thread_ts}")
+
+        if args.body_file is not None:
+            body_path = Path(args.body_file).expanduser().resolve()
+            if not body_path.is_file():
+                raise SendReplyError(f"正文文件不存在：{body_path}")
+            raw_body = body_path.read_text(encoding="utf-8")
+        else:
+            raw_body = args.body
+
+        prs, branches = parse_pr_specs(args.pr, args.branch)
+        slack_script = discover_slack_script(args.slack_script)
+
+        # 在发送前一刻并发采集统计，确保耗时与工具数贴近真实总值。
+        summary, stats_warning = (None, None) if args.no_stats else collect_run_summary(
+            args.issue, args.issue_identifier, args.workspace_slug, args.app_url
+        )
+        blocks, fallback = build_payload(raw_body, summary, prs, branches)
+    except SendReplyError as exc:
+        print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False))
+        return 1
+
+    result = send_via_slack_cli(
+        slack_script,
+        channel=args.channel.strip(),
+        thread_ts=args.thread_ts.strip(),
+        blocks=blocks,
+        fallback=fallback,
+        mention_mode=args.mention_mode,
+        allow_broadcast=args.allow_broadcast,
+        allow_usergroup_mention=args.allow_usergroup_mention,
+        dry_run=args.dry_run,
+    )
+
+    warnings = []
+    if stats_warning:
+        warnings.append(stats_warning)
+
+    parsed_stdout = None
+    try:
+        parsed_stdout = json.loads(result.stdout) if result.stdout.strip() else None
+    except ValueError:
+        parsed_stdout = None
+
+    if result.returncode != 0:
+        err_payload = {
+            "status": "failed",
+            "returncode": result.returncode,
+            "error": (parsed_stdout or {}).get("error") if isinstance(parsed_stdout, dict) else (result.stderr.strip() or result.stdout.strip()[:500]),
+            "warnings": warnings,
+        }
+        if isinstance(parsed_stdout, dict) and parsed_stdout.get("operation_status"):
+            err_payload["operation_status"] = parsed_stdout["operation_status"]
+        print(json.dumps(err_payload, ensure_ascii=False))
+        return result.returncode
+
+    if isinstance(parsed_stdout, dict):
+        warnings.extend(parsed_stdout.get("warnings") or [])
+        compact = {
+            "status": parsed_stdout.get("status", "sent"),
+            "operation_status": parsed_stdout.get("operation_status", "succeeded"),
+            "channel_id": (parsed_stdout.get("channel") or {}).get("id") or args.channel.strip(),
+            "thread_ts": args.thread_ts.strip(),
+            "ts": (parsed_stdout.get("message") or {}).get("ts"),
+            "permalink": parsed_stdout.get("permalink"),
+            "preview_digest": parsed_stdout.get("preview_digest") if args.dry_run else None,
+            "statistics": (summary or {}).get("statistics") or {},
+            "warnings": warnings,
+        }
+        compact = {k: v for k, v in compact.items() if v is not None}
+        print(json.dumps(compact, ensure_ascii=False))
+        return 0
+
+    print(json.dumps({"status": "sent", "warnings": warnings}, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

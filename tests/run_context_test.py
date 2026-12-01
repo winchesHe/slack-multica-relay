@@ -429,6 +429,58 @@ class FinalReplyTests(unittest.TestCase):
         self.assertEqual(summary["code_evidence"], [])
         self.assertIsNone(summary["last_message_seq"])
 
+    def test_antigravity_read_file_and_run_command_with_call_id(self):
+        self.message("tool_use", call_id="c1", tool="read_file",
+                     input={"Path": "/work/.agents/skills/multica-final-reply/SKILL.md"})
+        self.message("tool_result", call_id="c1", tool="read_file", output="32 lines, 5293 bytes")
+        self.message("tool_use", call_id="c2", tool="read_file",
+                     input={"Path": "/home/user/.gemini/config/skills/slack/SKILL.md"})
+        self.message("tool_result", call_id="c2", tool="read_file", output="281 lines, 18263 bytes")
+        self.message("tool_use", call_id="c3", tool="read_file",
+                     input={"Path": "/work/.agents/skills/missing/SKILL.md"})
+        self.message("tool_result", call_id="c3", tool="read_file", output="Error: file not found")
+        self.message("tool_use", call_id="c4", tool="run_command",
+                     input={"command": "gh pr view 1915 --repo MoeGolibrary/moego-server-grooming"})
+        self.message("tool_use", call_id="c5", tool="run_command",
+                     input={"command": "gh pr view 2081 --repo MoeGolibrary/moego-server-grooming"})
+        # 故意乱序返回，验证按 call_id 精确配对且能识别截断提示。
+        self.message("tool_result", call_id="c5", tool="run_command", output="PR 2081 ok")
+        self.message("tool_result", call_id="c4", tool="run_command",
+                     output="The tool's output was truncated due to being too long.")
+        summary = final.summarize(self.data)
+        self.assertEqual(summary["statistics"]["tools"], 5)
+        self.assertEqual(summary["statistics"]["skills"], 2)
+        self.assertEqual(summary["statistics"]["skill_names"], ["multica-final-reply", "slack"])
+        self.assertEqual(len(summary["code_evidence"]), 2)
+        self.assertTrue(summary["code_evidence"][0]["output_truncated"])
+        self.assertEqual(summary["code_evidence"][1]["output"], "PR 2081 ok")
+        self.assertFalse(summary["code_evidence"][1]["output_truncated"])
+
+    def test_parallel_snapshot_and_link_context_dispatch_concurrently(self):
+        issue_id = "00000000-0000-4000-8000-000000000001"
+        self.run.update(issue_id=issue_id, agent_id="agent-current")
+
+        def fake_query(cmd, *, text=False):
+            if "runs" in cmd:
+                return [self.run]
+            if "agent" in cmd:
+                return {"id": "agent-current", "workspace_id": "ws", "model": "gemini-4-hydrogen-high"}
+            if "run-messages" in cmd:
+                return []
+            if "issue" in cmd and "get" in cmd:
+                return {"id": issue_id, "workspace_id": "ws", "identifier": "GRM-2297"}
+            if "workspace" in cmd:
+                return {"id": "ws", "slug": "grm"}
+            if "config" in cmd:
+                return "server_url: https://multica.example\napp_url: https://web.example\n"
+            raise AssertionError(f"unexpected cmd: {cmd}")
+
+        with patch.object(final, "query", side_effect=fake_query):
+            data = final.snapshot(issue_id, self.env, parallel=True)
+            links = final.link_context(data, parallel=True)
+        self.assertEqual(data["run"]["model"], "gemini-4-hydrogen-high")
+        self.assertEqual(links, ("GRM-2297", "grm", "https://web.example"))
+
 
 if __name__ == "__main__":
     unittest.main()
