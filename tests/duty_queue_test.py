@@ -792,6 +792,66 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(rows[0]['metadata']['dailyInvestigation']['state'], 'confirmed')
         self.assertEqual(rows[0]['metadata']['dailyInvestigation']['investigationRecord']['attachmentId'], 'att-1')
 
+    def test_round_bugs_mismatch_error_includes_actual_and_expected_investigation_ids(self):
+        scan = {
+            **issue('scan', dailyRound={
+                'schemaVersion': 1, 'policy': 'investigate_all_then_repair', 'state': 'repairing',
+                'candidateCount': 1, 'candidateManifest': {'attachmentId': 'att-manifest'},
+                'registrationComplete': True, 'investigationComplete': True,
+                'investigationStore': 'lane_comments', 'laneIssueIds': ['lane-1', 'lane-2'],
+                'investigationIndex': {'attachmentId': 'att-index'},
+            }, dailyBatch={
+                'mode': 'scan', 'state': 'running', 'bugIds': ['bug-1'],
+                'index': 1, 'total': 1, 'currentIssueId': 'bug-1',
+            }, dailyScan={'coverageComplete': True}),
+            '_comments': [{
+                'author_type': 'agent', 'author_id': 'agent', 'created_at': '2026-11-21T01:00:00Z',
+                'content': '<!-- daily-round-manifest:v3 round=scan -->\n```json\n' + json.dumps({
+                    'roundId': 'scan', 'candidates': [
+                        {'candidateId': 'intercom:conv-1', 'feedbackDate': '2026-11-20',
+                         'sourceUrl': 'https://app.intercom.com/a/inbox/oh5g31xm/inbox/conversation/1'},
+                    ]
+                }) + '\n```',
+            }],
+        }
+        lane = {
+            **issue('lane-1', dailyLane={'schemaVersion': 1, 'mode': 'investigate_lane',
+                                        'roundId': 'scan', 'lane': 1, 'laneCount': 2}),
+            'parent_issue_id': 'scan', 'status': 'done',
+            '_comments': [{
+                'author_type': 'agent', 'author_id': 'agent', 'created_at': '2026-11-21T02:00:00Z',
+                'content': '<!-- daily-investigation:v3 round=scan candidate=intercom:conv-1 -->\n```json\n' + json.dumps({
+                    'schemaVersion': 1, 'mode': 'investigate', 'roundId': 'scan', 'sourceScanId': 'scan',
+                    'candidateId': 'intercom:conv-1', 'feedbackDate': '2026-11-20', 'state': 'confirmed',
+                    'evidenceRevision': 'intercom:1',
+                    'investigationRecord': {'attachmentId': 'att-1', 'evidenceRevision': 'intercom:1'},
+                    'verification': {
+                        'fixable': True, 'productDecisionRequired': False,
+                        'expectedBehaviorRef': 'expected', 'observedDeviationRef': 'observed', 'dedupeRef': 'no-dup',
+                    },
+                }) + '\n```',
+            }],
+        }
+        lane2 = {
+            **issue('lane-2', dailyLane={'schemaVersion': 1, 'mode': 'investigate_lane',
+                                         'roundId': 'scan', 'lane': 2, 'laneCount': 2}),
+            'parent_issue_id': 'scan', 'status': 'done', '_comments': [],
+        }
+        bad_bug = {
+            **issue('bug-1', dailyBug={
+                'mode': 'bug', 'batchId': 'scan', 'index': 1, 'total': 1,
+                'candidateId': 'intercom:conv-1', 'investigationIssueId': 'scan',
+                'state': 'queued', 'deliveryVersion': 0, 'reviewState': 'pending',
+            }),
+            'identifier': 'GRM-2242', 'parent_issue_id': 'scan', 'assignee_id': 'agent',
+        }
+        with self.assertRaisesRegex(
+            queue.QueueError,
+            r'修复任务与已确认调查的候选身份不一致（bug=GRM-2242, actual=scan, expected=scan:intercom:conv-1）',
+        ):
+            queue.next_action([scan, lane, lane2, bad_bug], [], project_id='project', agent_id='agent',
+                              current_issue_id='scan', round_id='scan')
+
 
 if __name__ == '__main__':
     unittest.main()

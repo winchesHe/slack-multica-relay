@@ -459,7 +459,16 @@ def round_bugs(scan, confirmed, by_id):
             raise QueueError('本轮修复任务缺失或真实父子关系、队列位置错误')
         investigation = confirmed_by_id.get(item.get('investigationIssueId'))
         if not investigation or item.get('candidateId') != meta(investigation, 'dailyInvestigation')['candidateId']:
-            raise QueueError('修复任务与已确认调查的候选身份不一致')
+            expected_id = next(
+                (row['id'] for row in confirmed
+                 if meta(row, 'dailyInvestigation').get('candidateId') == item.get('candidateId')),
+                None,
+            )
+            raise QueueError(
+                f"修复任务与已确认调查的候选身份不一致"
+                f"（bug={bug.get('identifier') or bug['id']}, "
+                f"actual={item.get('investigationIssueId')}, expected={expected_id}）"
+            )
     related = [meta(bug, 'dailyBug').get('investigationIssueId') for bug in bugs]
     if len(set(related)) != len(related) or set(related) != set(confirmed_by_id):
         raise QueueError('修复队列与本轮确认项不一致')

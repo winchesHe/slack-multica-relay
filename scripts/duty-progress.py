@@ -440,6 +440,46 @@ def repair_v3(scan, issues, investigated, members, runs, warnings):
             'currentIssueId': None, 'needsRecovery': recovery}, bugs
 
 
+def _blocking_repair_batch(scan, issues):
+    """查找当前占用全局唯一修复名额的其它未结束修复批次；优先以实时批次列表为准，回退核对 waitRepairSlot。"""
+    active = []
+    by_id = {}
+    for row in issues:
+        if not isinstance(row, dict) or not queue.text(row.get('id')):
+            continue
+        by_id[row['id']] = row
+        if row['id'] == scan['id'] or row.get('status') in queue.STOPPED:
+            continue
+        try:
+            other_batch = queue.meta(row, 'dailyBatch')
+        except queue.QueueError:
+            continue
+        if (((other_batch.get('mode') in ('scan', 'repair') and other_batch.get('bugIds'))
+             or other_batch.get('mode') == 'repair')
+                and other_batch.get('state') not in queue.FINISHED_BATCHES):
+            active.append(row)
+    if active:
+        return sorted(active, key=lambda row: row.get('created_at') or '')[0]
+    info = queue.meta(scan, 'dailyRound')
+    wait_slot = info.get('waitRepairSlot') if isinstance(info.get('waitRepairSlot'), dict) else {}
+    raw_blocker_id = wait_slot.get('blockingBatchId')
+    if not queue.text(raw_blocker_id):
+        return None
+    blocker_id = raw_blocker_id.strip()
+    row = by_id.get(blocker_id)
+    if row is None:
+        return {'id': blocker_id, 'identifier': blocker_id, 'metadata': {}}
+    if row.get('status') in queue.STOPPED:
+        return None
+    try:
+        other_batch = queue.meta(row, 'dailyBatch')
+    except queue.QueueError:
+        return row
+    if other_batch.get('state') in queue.FINISHED_BATCHES:
+        return None
+    return row
+
+
 def repair(scan, issues, investigated, members, runs=None, warnings=None):
     if is_v3_scan(scan):
         return repair_v3(scan, issues, investigated, members, runs, warnings if warnings is not None else [])
@@ -449,6 +489,33 @@ def repair(scan, issues, investigated, members, runs=None, warnings=None):
             state = 'preparing'
         elif investigated['state'] == 'completed' and investigated.get('confirmed') == 0:
             state = 'not_needed'
+        elif investigated['state'] == 'completed' and (investigated.get('confirmed') or 0) > 0:
+            blocker = _blocking_repair_batch(scan, issues)
+            if blocker is not None:
+                blocker_active = None
+                if runs is not None:
+                    try:
+                        blocker_bug_ids = queue.meta(blocker, 'dailyBatch').get('bugIds') or []
+                    except queue.QueueError:
+                        blocker_bug_ids = []
+                    blocker_targets = [blocker['id'], *blocker_bug_ids]
+                    blocker_active = any(_active_run(iid, runs, scan.get('assignee_id')) for iid in blocker_targets)
+                    if not blocker_active and warnings is not None:
+                        warnings.append(
+                            f"{_issue_label(scan)} 正在等待前轮修复批次 {_issue_label(blocker)} 释放名额，"
+                            f"但 {_issue_label(blocker)} 当前无在途运行（可能已阻塞或中断，需核对）"
+                        )
+                return {
+                    'state': 'waiting_slot',
+                    'completed': 0,
+                    'total': investigated['confirmed'],
+                    'blockingBatchId': blocker['id'],
+                    'blockingBatchIdentifier': blocker.get('identifier') or blocker['id'],
+                    'blockingBatchActive': blocker_active,
+                }, []
+            if info.get('investigationComplete') is True:
+                return {'state': 'ready_repair', 'completed': 0, 'total': investigated['confirmed']}, []
+            state = 'not_started'
         else:
             state = 'not_started'
         return {'state': state, 'completed': 0, 'total': None}, []
@@ -608,6 +675,14 @@ def snapshot(scan, issues, runs, now, issue_url_base, scan_record=None):
         next_action = '固定队列已结束；受阻项单列保留证据，仅真人明确要求恢复时续作'
     elif fix['state'] == 'repairing':
         next_action = '当前项完整验收交付后，串行继续固定修复队列'
+    elif fix['state'] == 'waiting_slot':
+        blocker_label = fix.get('blockingBatchIdentifier') or fix.get('blockingBatchId') or '前轮批次'
+        if fix.get('blockingBatchActive') is False:
+            next_action = f"先核对并解除阻塞批次 {blocker_label} 的修复队列，释放名额后自动登记并修复本轮 {fix['total']} 项"
+        else:
+            next_action = f"等待前轮批次 {blocker_label} 完成修复并释放名额，随后自动登记并修复本轮 {fix['total']} 项"
+    elif fix['state'] == 'ready_repair':
+        next_action = f"全轮调查与汇总已完成，登记本轮 {fix['total']} 项固定修复队列并串行修复"
     else:
         next_action = '统一汇总调查结论，登记固定修复队列'
     result['nextAction'] = next_action
