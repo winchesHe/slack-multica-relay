@@ -213,7 +213,11 @@ def plan(snapshot, *, round_id, current_issue, current_run, agent_id, project_id
             if not bug:
                 continue
             owner = queue.meta(by_id.get(bug.get('batchId')) or {}, 'dailyBatch')
-            settled = row['id'] in (owner.get('deliveredBugIds') or []) + (owner.get('blockedBugIds') or [])
+            settled = row['id'] in (
+                (owner.get('deliveredBugIds') or [])
+                + (owner.get('blockedBugIds') or [])
+                + (owner.get('closedNoFixBugIds') or [])
+            )
             passed = (owner.get('state') in queue.FINISHED_BATCHES
                       or type(bug.get('index')) is int and type(owner.get('index')) is int
                       and bug['index'] < owner['index'])
@@ -423,6 +427,34 @@ def refresh_issue_in_snapshot(snapshot, issue_id, fresh):
     return fresh
 
 
+def sync_execution_runtime(native, snapshot, round_id, agent_id, runtime_id):
+    """Agent 切换在线 Runtime（如 Pi -> Codex）后，若本轮无旧 Runtime 在途运行，自动将 dailyExecution.runtimeId 同步到当前在线 Runtime 并留审计。"""
+    agent = snapshot.get('agent') or {}
+    if agent.get('id') != agent_id or agent.get('runtime_id') != runtime_id:
+        return
+    scan = next((row for row in snapshot.get('issues') or [] if row['id'] == round_id), None)
+    if not scan or scan.get('assignee_id') != agent_id or scan.get('status') in queue.STOPPED:
+        return
+    exec_meta = queue.meta(scan, 'dailyExecution')
+    old_runtime = exec_meta.get('runtimeId')
+    if not queue.text(old_runtime) or old_runtime == runtime_id:
+        return
+    if exec_meta.get('policy') not in (LANE_POLICY, ISSUE_POLICY):
+        return
+    # 若本轮相关任务仍有旧 Runtime 的在途运行，绝不抢占或改写 runtimeId。
+    round_issue_ids = {round_id}
+    round_issue_ids.update(queue.meta(scan, 'dailyRound').get('laneIssueIds') or [])
+    round_issue_ids.update(queue.meta(scan, 'dailyBatch').get('bugIds') or [])
+    for run in snapshot.get('runs') or []:
+        if (run.get('issue_id') in round_issue_ids and run.get('status') in queue.IN_FLIGHT
+                and run.get('runtime_id') == old_runtime):
+            return
+    prev = list(dict.fromkeys([*(exec_meta.get('previousRuntimeIds') or []), old_runtime]))
+    updated = {**exec_meta, 'runtimeId': runtime_id, 'previousRuntimeIds': prev}
+    native.metadata(round_id, 'dailyExecution', updated)
+    refresh_issue_in_snapshot(snapshot, round_id, native.issue(round_id))
+
+
 def reopen_round_if_agent_done(native, snapshot, round_id, agent_id):
     scan = next((row for row in snapshot['issues'] if row['id'] == round_id), None)
     if scan and recoverable_round_done(scan, agent_id) and agent_closed_done(native, scan['id'], agent_id):
@@ -569,6 +601,7 @@ def lane_launch(native, journal, row, candidate, item, scope, *, failing=False, 
 def advance(native, journal, scope, now=None, *, recovering=False):
     snapshot = native.snapshot(round_id=scope['round_id'])
     reopen_round_if_agent_done(native, snapshot, scope['round_id'], scope['agent_id'])
+    sync_execution_runtime(native, snapshot, scope['round_id'], scope['agent_id'], scope['runtime_id'])
     result = plan(snapshot, handoff=True, recovering=recovering, **scope)
     if result['action'] in ('register_round', 'yield_to_finalizer'):
         return result
@@ -696,9 +729,10 @@ def repair_launch(native, journal, scan_id, target, scope, *, successor=False):
 
 
 def repair_advance(native, journal, scope, *, continue_repair=False):
-    """修复串行接续由代码持久化：交付或受阻通知齐全即越过；未收口且显式请求续跑时有界排入后继。"""
+    """修复串行接续由代码持久化：交付、无需改码结案或受阻通知齐全即越过；未收口且显式请求续跑时有界排入后继。"""
     snapshot = native.snapshot(round_id=scope['round_id'])
     reopen_round_if_agent_done(native, snapshot, scope['round_id'], scope['agent_id'])
+    sync_execution_runtime(native, snapshot, scope['round_id'], scope['agent_id'], scope['runtime_id'])
     scan = next((row for row in snapshot['issues'] if row['id'] == scope['round_id']), None)
     if scan:
         reopen_verified_bug_if_agent_done(native, snapshot, scan, scope['agent_id'])
@@ -707,29 +741,47 @@ def repair_advance(native, journal, scope, *, continue_repair=False):
     batch = queue.meta(scan, 'dailyBatch')
     ids = batch.get('bugIds') or []
     for _ in range(len(ids) + 1):
-        if step['action'] in {'advance_after_block', 'advance_after_delivery', 'resume_repair', 'complete_round'}:
+        if step['action'] in {'advance_after_block', 'advance_after_delivery', 'advance_after_no_fix',
+                              'resume_repair', 'complete_round'}:
             # 各次写入共用同一守卫，收尾同样不得覆盖真人取消或转交。
             fresh = native.issue(scan['id'])
             if (queue.meta(fresh, 'dailyBatch') != batch or fresh.get('status') in queue.STOPPED
                     or fresh.get('assignee_id') != scope['agent_id']):
                 raise Error('父队列已变化、关闭或转交，停止接续')
-        if step['action'] in {'advance_after_block', 'advance_after_delivery'}:
+        if step['action'] in {'advance_after_block', 'advance_after_delivery', 'advance_after_no_fix'}:
             current = native.issue(step['issueId'])
-            blocked = step['action'] == 'advance_after_block'
-            verified = queue.verified_block if blocked else queue.verified_delivery
-            if current.get('status') in queue.STOPPED or not verified(batch, current):
+            action = step['action']
+            verifier = {
+                'advance_after_block': queue.verified_block,
+                'advance_after_delivery': queue.verified_delivery,
+                'advance_after_no_fix': queue.verified_no_fix_close,
+            }[action]
+            if current.get('status') in queue.STOPPED or not verifier(batch, current):
                 raise Error('当前项回执已变化，停止接续并重新规划')
-            field = 'blockedBugIds' if blocked else 'deliveredBugIds'
-            other = 'deliveredBugIds' if blocked else 'blockedBugIds'
+            field = {
+                'advance_after_block': 'blockedBugIds',
+                'advance_after_delivery': 'deliveredBugIds',
+                'advance_after_no_fix': 'closedNoFixBugIds',
+            }[action]
             settled = step['issueId']
-            updated = {**batch, field: list(dict.fromkeys([*(batch.get(field) or []), settled])),
-                       other: [key for key in batch.get(other, []) if key != settled]}
+            updated = {
+                **batch,
+                'deliveredBugIds': list(batch.get('deliveredBugIds') or []),
+                field: list(dict.fromkeys([*(batch.get(field) or []), settled])),
+            }
+            for other in ('deliveredBugIds', 'blockedBugIds', 'closedNoFixBugIds'):
+                if other != field and other in updated:
+                    updated[other] = [key for key in (updated.get(other) or []) if key != settled]
             if step['nextIssueId']:
                 updated.update(index=batch['index'] + 1, currentIssueId=step['nextIssueId'], state='running')
             else:
-                updated.update(state='completed', currentIssueId=None,
-                               outcome='finished_with_blocked' if updated.get('blockedBugIds')
-                               else 'engineering_delivery_completed')
+                if updated.get('blockedBugIds'):
+                    outcome = 'finished_with_blocked'
+                elif updated.get('closedNoFixBugIds') and not updated.get('deliveredBugIds'):
+                    outcome = 'finished_no_fix_needed'
+                else:
+                    outcome = 'engineering_delivery_completed'
+                updated.update(state='completed', currentIssueId=None, outcome=outcome)
             scan['metadata']['dailyBatch'] = updated
             # 先在候选快照核验整队回执，再发布 completed，失败时线上仍保留原游标。
             following = queue.next_action(snapshot['issues'], snapshot['runs'], project_id=scope['project_id'],
@@ -789,6 +841,7 @@ def repair_register(native, journal, scope, bug_map):
 
     snapshot = native.snapshot(round_id=scope['round_id'])
     reopen_round_if_agent_done(native, snapshot, scope['round_id'], scope['agent_id'])
+    sync_execution_runtime(native, snapshot, scope['round_id'], scope['agent_id'], scope['runtime_id'])
     agent, issues, runs = snapshot['agent'], snapshot['issues'], snapshot['runs']
     if (agent.get('id') != scope['agent_id'] or agent.get('workspace_id') != scope['workspace_id']
             or agent.get('runtime_id') != scope['runtime_id']

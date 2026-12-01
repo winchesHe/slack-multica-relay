@@ -128,6 +128,102 @@ class RecordSubmitTests(unittest.TestCase):
             self.assertEqual(res['advance']['action'], 'dispatch')
             self.assertEqual(len(calls), 4)
 
+    def test_submit_confirmed_rejects_missing_or_stale_main_check_before_upload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            report = tmp_path / 'report.md'
+            report.write_text('# Report\n', encoding='utf-8')
+            rec_file = tmp_path / 'record.json'
+            calls = []
+
+            def fail_if_called(cmd, *, stdin_text=None):
+                calls.append(cmd)
+                raise AssertionError('should fail validation before calling multica')
+
+            base_rec = {
+                'candidateId': 'intercom:104',
+                'feedbackDate': '2026-12-01',
+                'source': 'intercom',
+                'sourceUrl': 'https://app.intercom.com/a/inbox/x/conversation/104',
+                'state': 'confirmed',
+                'evidenceRevision': 'intercom:104:v1',
+                'verification': {
+                    'fixable': True,
+                    'productDecisionRequired': False,
+                    'expectedBehaviorRef': 'r#exp',
+                    'observedDeviationRef': 'r#obs',
+                    'dedupeRef': 'r#dedupe',
+                    'customerSymptomLinkRef': 'r#causal',
+                },
+            }
+            args = argparse.Namespace(
+                profile=None, server_url='https://multica.devops.moego.dev', workspace_id='ws-1',
+                agent_id='agent-1', round_id='round-1', lane_issue='lane-1',
+                report_file=str(report), record_json_file=str(rec_file),
+                summary_line='confirmed', project_id='proj-1',
+                runtime_id='rt-1', revision='a' * 40, current_run='run-1',
+                dispatch_script=None, skip_advance=True,
+            )
+
+            # 1. 缺 mainCheck 拒绝
+            rec_file.write_text(json.dumps(base_rec), encoding='utf-8')
+            with self.assertRaisesRegex(record_mod.RecordError, 'mainCheck'):
+                record_mod.submit(args, run_json=fail_if_called)
+
+            # 2. 使用过期本地目录 second_desktop 拒绝
+            bad_repo = json.loads(json.dumps(base_rec))
+            bad_repo['verification']['mainCheck'] = {
+                'targetRepo': 'Moe/second_desktop',
+                'verifiedMainSha': '9d7ef65899436ce3dba433624d30241b1bc46b29',
+                'stillReproducibleOnMain': True,
+                'recentPrChecked': True,
+            }
+            rec_file.write_text(json.dumps(bad_repo), encoding='utf-8')
+            with self.assertRaisesRegex(record_mod.RecordError, 'second_desktop'):
+                record_mod.submit(args, run_json=fail_if_called)
+
+            # 3. 主干已修复（stillReproducibleOnMain=False）拒绝
+            already_fixed = json.loads(json.dumps(base_rec))
+            already_fixed['verification']['mainCheck'] = {
+                'targetRepo': 'MoeGolibrary/Boarding_Desktop',
+                'verifiedMainSha': '9d7ef65899436ce3dba433624d30241b1bc46b29',
+                'stillReproducibleOnMain': False,
+                'recentPrChecked': True,
+            }
+            rec_file.write_text(json.dumps(already_fixed), encoding='utf-8')
+            with self.assertRaisesRegex(record_mod.RecordError, 'stillReproducibleOnMain'):
+                record_mod.submit(args, run_json=fail_if_called)
+
+            self.assertEqual(calls, [])
+
+            # 4. 完整合规 mainCheck 允许通过
+            valid_rec = json.loads(json.dumps(base_rec))
+            valid_rec['verification']['mainCheck'] = {
+                'targetRepo': 'MoeGolibrary/Boarding_Desktop',
+                'verifiedMainSha': '9d7ef65899436ce3dba433624d30241b1bc46b29',
+                'stillReproducibleOnMain': True,
+                'recentPrChecked': True,
+            }
+            rec_file.write_text(json.dumps(valid_rec), encoding='utf-8')
+            saved_comments = []
+
+            def fake_ok(cmd, *, stdin_text=None):
+                if '--attachment' in cmd:
+                    return {'id': 'c1', 'attachments': [{'id': 'att-ok-1'}]}
+                if '--content-stdin' in cmd:
+                    saved_comments.append({
+                        'id': 'c2', 'author_type': 'agent', 'author_id': 'agent-1',
+                        'created_at': '2026-12-01T01:00:00Z', 'content': stdin_text,
+                    })
+                    return saved_comments[-1]
+                if 'list' in cmd:
+                    return saved_comments
+                raise AssertionError(f'unexpected: {cmd}')
+
+            res = record_mod.submit(args, run_json=fake_ok)
+            self.assertTrue(res['ok'])
+            self.assertEqual(res['state'], 'confirmed')
+
 
 if __name__ == '__main__':
     unittest.main()

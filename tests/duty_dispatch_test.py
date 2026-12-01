@@ -1386,5 +1386,117 @@ class RepairRegisterTests(unittest.TestCase):
         self.assertEqual((native.writes, native.starts), ([], []))
 
 
+class NoFixCloseAndRuntimeSyncTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.journal = dispatch.Journal(Path(self.tmp.name) / 'journal.json')
+        scan = issue('scan', dailyScan={'coverageComplete': True},
+                     dailyExecution={'schemaVersion': 1, 'policy': dispatch.LANE_POLICY,
+                                     'laneCount': 2, 'repairConcurrency': 1,
+                                     'schedulerRevision': REVISION, 'runtimeId': 'runtime'})
+        l1, l2 = lane_freeze(scan, ['a', 'b'], complete=True)
+        scan['metadata']['dailyRound']['state'] = 'repairing'
+        l1['status'] = 'done'
+        l2['status'] = 'done'
+        scan['assignee_id'] = 'agent'
+        for row in (scan, l1, l2):
+            row['workspace_id'] = 'ws'
+        conclude(l1, 'a', 'confirmed')
+        conclude(l1, 'b', 'confirmed')
+        bug1 = {**issue('bug-1', dailyBug={
+            'mode': 'bug', 'batchId': 'scan', 'index': 1, 'total': 2,
+            'candidateId': 'intercom:a', 'investigationIssueId': 'scan:intercom:a',
+            'state': 'closed_no_fix', 'deliveryVersion': 0, 'reviewState': 'pending',
+            'noFixClose': {'kind': 'already_fixed', 'reason': '已由 PR #7468 修复', 'evidenceRef': 'PR#7468'},
+        }), 'parent_issue_id': 'scan', 'assignee_id': 'agent', 'workspace_id': 'ws', 'status': 'in_progress'}
+        bug2 = {**issue('bug-2', dailyBug={
+            'mode': 'bug', 'batchId': 'scan', 'index': 2, 'total': 2,
+            'candidateId': 'intercom:b', 'investigationIssueId': 'scan:intercom:b',
+            'state': 'ready', 'deliveryVersion': 0, 'reviewState': 'pending',
+        }), 'parent_issue_id': 'scan', 'assignee_id': None, 'workspace_id': 'ws', 'status': 'backlog'}
+        scan['metadata']['dailyBatch'] = {
+            'mode': 'scan', 'state': 'running', 'bugIds': ['bug-1', 'bug-2'],
+            'index': 1, 'total': 2, 'currentIssueId': 'bug-1', 'deliveryVersion': 0,
+            'advancePolicy': 'after_verified_delivery', 'deliveredBugIds': [], 'completedDeliveries': [],
+            'noFixClosures': [{'issueId': 'bug-1', 'kind': 'already_fixed', 'reason': '已由 PR #7468 修复'}],
+        }
+        self.scan, self.l1, self.l2, self.bug1, self.bug2 = scan, l1, l2, bug1, bug2
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_repair_advance_moves_past_closed_no_fix_and_completes_when_all_no_fix(self):
+        snap = {
+            'agent': {'id': 'agent', 'workspace_id': 'ws', 'runtime_id': 'runtime', 'max_concurrent_tasks': 4},
+            'issues': [self.scan, self.l1, self.l2, self.bug1, self.bug2],
+            'runs': [{'id': 'run-1', 'issue_id': 'bug-1', 'agent_id': 'agent',
+                      'runtime_id': 'runtime', 'workspace_id': 'ws', 'status': 'running'}],
+        }
+        native = FakeNative(snap)
+        scope = dict(round_id='scan', current_issue='bug-1', current_run='run-1',
+                     agent_id='agent', project_id='project', workspace_id='ws',
+                     runtime_id='runtime', revision=REVISION)
+        res = dispatch.repair_advance(native, self.journal, scope)
+        self.assertEqual(res['action'], 'dispatch_repair')
+        self.assertEqual(res['issueId'], 'bug-2')
+        batch = native.issue('scan')['metadata']['dailyBatch']
+        self.assertEqual(batch['closedNoFixBugIds'], ['bug-1'])
+        self.assertEqual(batch['currentIssueId'], 'bug-2')
+
+        # 第二项也以 investigation_invalidated 结案 -> 整批以 finished_no_fix_needed 完成
+        bug2_live = next(row for row in native.data['issues'] if row['id'] == 'bug-2')
+        bug2_live['metadata']['dailyBug'].update(
+            state='closed_no_fix',
+            noFixClose={'kind': 'investigation_invalidated', 'reason': '原假设证伪', 'evidenceRef': 'report#2'},
+        )
+        batch['noFixClosures'] = [
+            *batch['noFixClosures'],
+            {'issueId': 'bug-2', 'kind': 'investigation_invalidated', 'reason': '原假设证伪'},
+        ]
+        native.metadata('scan', 'dailyBatch', batch)
+        native.data['runs'] = [{'id': 'run-2', 'issue_id': 'bug-2', 'agent_id': 'agent',
+                                'runtime_id': 'runtime', 'workspace_id': 'ws', 'status': 'running'}]
+        scope2 = {**scope, 'current_issue': 'bug-2', 'current_run': 'run-2'}
+        done = dispatch.repair_advance(native, self.journal, scope2)
+        self.assertEqual(done['action'], 'complete_round')
+        self.assertEqual(done['outcome'], 'finished_no_fix_needed')
+        self.assertEqual(native.issue('scan')['metadata']['dailyBatch']['closedNoFixBugIds'], ['bug-1', 'bug-2'])
+
+    def test_repair_advance_auto_syncs_execution_runtime_when_agent_switched_and_no_old_inflight(self):
+        # 模拟旧批次由 Pi Runtime 创建，现 Agent 已切换为当前在线 Runtime（'runtime'）
+        self.scan['metadata']['dailyExecution']['runtimeId'] = 'runtime-pi'
+        snap = {
+            'agent': {'id': 'agent', 'workspace_id': 'ws', 'runtime_id': 'runtime', 'max_concurrent_tasks': 4},
+            'issues': [self.scan, self.l1, self.l2, self.bug1, self.bug2],
+            'runs': [{'id': 'run-codex-1', 'issue_id': 'bug-1', 'agent_id': 'agent',
+                      'runtime_id': 'runtime', 'workspace_id': 'ws', 'status': 'running'}],
+        }
+        native = FakeNative(snap)
+        scope = dict(round_id='scan', current_issue='bug-1', current_run='run-codex-1',
+                     agent_id='agent', project_id='project', workspace_id='ws',
+                     runtime_id='runtime', revision=REVISION)
+        res = dispatch.repair_advance(native, self.journal, scope)
+        self.assertEqual(res['action'], 'dispatch_repair')
+        exec_meta = native.issue('scan')['metadata']['dailyExecution']
+        self.assertEqual(exec_meta['runtimeId'], 'runtime')
+        self.assertEqual(exec_meta['previousRuntimeIds'], ['runtime-pi'])
+
+    def test_runtime_sync_refuses_when_old_runtime_still_in_flight(self):
+        self.scan['metadata']['dailyExecution']['runtimeId'] = 'runtime-pi'
+        snap = {
+            'agent': {'id': 'agent', 'workspace_id': 'ws', 'runtime_id': 'runtime-codex', 'max_concurrent_tasks': 4},
+            'issues': [self.scan, self.l1, self.l2, self.bug1, self.bug2],
+            'runs': [{'id': 'run-pi-old', 'issue_id': 'bug-1', 'agent_id': 'agent',
+                      'runtime_id': 'runtime-pi', 'workspace_id': 'ws', 'status': 'running'}],
+        }
+        native = FakeNative(snap)
+        scope = dict(round_id='scan', current_issue='bug-1', current_run=None,
+                     agent_id='agent', project_id='project', workspace_id='ws',
+                     runtime_id='runtime-codex', revision=REVISION)
+        with self.assertRaisesRegex(dispatch.Error, 'Runtime 不符'):
+            dispatch.repair_advance(native, self.journal, scope)
+        self.assertEqual(native.issue('scan')['metadata']['dailyExecution']['runtimeId'], 'runtime-pi')
+
+
 if __name__ == '__main__':
     unittest.main()

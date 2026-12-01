@@ -952,5 +952,22 @@ class HtmlTests(unittest.TestCase):
         self.assertIsNone(scan)
         self.assertIn('2026-10-14 反馈日尚未扫描', note)
 
+    def test_closed_no_fix_excluded_from_blocked_and_should_ship(self):
+        self.assertEqual(board_module.bug_state([], False, blocked=False, closed_no_fix=True), 'closed_no_fix')
+        self.assertEqual(
+            board_module.bug_state([{'state': 'merged'}], False, blocked=False, closed_no_fix=True),
+            'released',
+        )
+        layers = board_module._layers([
+            {'state': 'closed_no_fix', 'prs': [], 'delivered': False},
+            {'state': 'blocked', 'prs': [], 'delivered': False},
+            {'state': 'released', 'prs': [{'state': 'merged'}], 'delivered': True, 'notify': 'sent'},
+        ])
+        self.assertEqual(layers['closedNoFix'], 1)
+        self.assertEqual(layers['blocked'], 1)
+        self.assertEqual(layers['shouldShip'], 1)
+        self.assertEqual(layers['delivered'], 1)
+
+
 if __name__ == '__main__':
     unittest.main()
