@@ -63,7 +63,8 @@ class SendReplyTests(unittest.TestCase):
         self.assertEqual(blocks[0], {"type": "markdown", "text": "排查完成 :gude:"})
         stat_text = blocks[1]["elements"][0]["text"]
         self.assertIn(":agent_time: 1分35秒", stat_text)
-        self.assertIn(":agent_mdi_robot_outline_muted: gemini-4-hydrogen-high ⚡ fast", stat_text)
+        self.assertIn(":agent_mdi_robot_outline_muted: Win's Bot :pacman_1::pacman_2::pacman_3::pacman_4:", stat_text)
+        self.assertNotIn("gemini-4-hydrogen-high", stat_text)
         self.assertIn(":agent_tool: 12 tools", stat_text)
         self.assertIn(":agent_skill: 2 skills", stat_text)
         self.assertIn("<https://multica.devops.moego.dev/grm/issues/01a23048-1ba8-7864-8ce9-da3b0c1cfdb3|GRM-2297>", stat_text)
@@ -71,7 +72,8 @@ class SendReplyTests(unittest.TestCase):
         self.assertEqual(len(blocks), 4)
         self.assertIn("moego-server-grooming · `bugfix-invoice-null-items` · <https://github.com/MoeGolibrary/moego-server-grooming/pull/1915|PR #1915>", blocks[2]["elements"][0]["text"])
         self.assertIn("app · `feat/a`", blocks[3]["elements"][0]["text"])
-        self.assertIn("耗时 1分35秒 · 模型：gemini-4-hydrogen-high ⚡ fast · 12 tools · 2 skills · GRM-2297 https://multica.devops.moego.dev/grm/issues/01a23048-1ba8-7864-8ce9-da3b0c1cfdb3", fallback)
+        self.assertIn("耗时 1分35秒 · Win's Bot · 12 tools · 2 skills · GRM-2297 https://multica.devops.moego.dev/grm/issues/01a23048-1ba8-7864-8ce9-da3b0c1cfdb3", fallback)
+        self.assertNotIn("gemini-4-hydrogen-high", fallback)
 
     def test_main_sends_directly_without_dry_run_and_degrades_on_stats_failure(self):
         captured = {}
