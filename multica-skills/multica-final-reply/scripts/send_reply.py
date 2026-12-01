@@ -16,6 +16,8 @@ if str(SCRIPT_DIR) not in sys.path:
 import run_context  # noqa: E402
 
 MAX_MARKDOWN_CHARS = 12000
+BOT_SIGNATURE_MRKDWN = ":agent_mdi_robot_outline_muted: win's bot :pacman_1::pacman_2::pacman_3::pacman_4:"
+BOT_SIGNATURE_FALLBACK = "win's bot"
 _CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
 _TS_RE = re.compile(r"^\d+\.\d{1,6}$")
 _PR_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*):(.+)$")
@@ -154,11 +156,8 @@ def build_footer(summary, prs, branches):
 
     model = stats.get("model")
     if isinstance(model, str) and model:
-        model_display = model
-        if stats.get("service_tier") == "priority":
-            model_display += " ⚡ fast"
-        mrkdwn_parts.append(f":agent_mdi_robot_outline_muted: {_escape_mrkdwn(model_display)}")
-        fallback_parts.append(f"模型：{model_display}")
+        mrkdwn_parts.append(BOT_SIGNATURE_MRKDWN)
+        fallback_parts.append(BOT_SIGNATURE_FALLBACK)
 
     tools = stats.get("tools")
     if isinstance(tools, int) and not isinstance(tools, bool) and tools > 0:
