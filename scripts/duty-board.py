@@ -156,10 +156,12 @@ def follow_up(source, notify, record, read, now):
     return {'state': 'responded', 'respondedAt': responded, 'proposal': {**record, 'respondedAt': responded}}
 
 
-def bug_state(prs, rejected, blocked=False):
-    # PR 全部 merged 是上线事实，优先级高于历史驳回或当前受阻回执。
+def bug_state(prs, rejected, blocked=False, closed_no_fix=False):
+    # PR 全部 merged 是上线事实，优先级高于历史驳回、无需改码结案或当前受阻回执。
     if prs and all(pr['state'] == 'merged' for pr in prs):
         return 'released'
+    if closed_no_fix:
+        return 'closed_no_fix'
     if blocked:
         return 'blocked'
     if rejected:
@@ -187,14 +189,15 @@ def scan_warnings(scan):
 
 
 def _layers(bugs):
-    alive = [bug for bug in bugs if bug['state'] not in {'rejected', 'blocked'}]
+    alive = [bug for bug in bugs if bug['state'] not in {'rejected', 'blocked', 'closed_no_fix'}]
     return {
         'confirmed': len(bugs),
         'blocked': sum(1 for bug in bugs if bug['state'] == 'blocked'),
+        'closedNoFix': sum(1 for bug in bugs if bug['state'] == 'closed_no_fix'),
         'rejected': sum(1 for bug in bugs if bug['state'] == 'rejected'),
         'shouldShip': len(alive),
         'delivered': sum((bool(bug.get('delivered')) if bug.get('v3') else bool(bug['prs']))
-                         and bug['state'] != 'blocked' for bug in bugs),
+                         and bug['state'] not in {'blocked', 'closed_no_fix'} for bug in bugs),
         'merged': sum(1 for bug in alive if bug['state'] == 'released'),
         'released': sum(1 for bug in alive if bug['state'] == 'released'),
         'notified': sum(1 for bug in alive if bug.get('notify') == 'sent'),
@@ -324,7 +327,7 @@ def attention(board, now):
         elif state in ('pr_closed', 'fixing'):
             items[state].append((bug, None))
         # 只提醒已有 PR 或已交付却缺交付链接的真实台账缺口；排队、修复中尚未发消息属正常。
-        if (not bug.get('deliveryPermalink') and state not in {'rejected', 'blocked'}
+        if (not bug.get('deliveryPermalink') and state not in {'rejected', 'blocked', 'closed_no_fix'}
                 and (bug.get('prs') or bug.get('delivered'))):
             items['unrejectable'].append((bug, None))
     return items
@@ -799,9 +802,13 @@ def collect(args, now):
                'delivered': (bool(receipt and receipt[1] == 'delivered')) if is_v3_bug else daily_bug.get('completeDelivery') is True}
         bug['prs'] = [github.pr(url) for url in board.get('prs') or []]
         blocked = bool(receipt and receipt[1] == 'blocked') if is_v3_bug else daily_bug.get('state') == 'blocked'
-        # blocked 只表达交付回执；bug_state 先判断 PR 是否全部合并，确保最终上线事实不被受阻历史覆盖。
-        bug['state'] = bug_state(bug['prs'], False, blocked)
-        if bug['state'] == 'blocked':
+        closed_no_fix = daily_bug.get('state') == 'closed_no_fix'
+        # blocked/closed_no_fix 只表达交付回执；bug_state 先判断 PR 是否全部合并，确保最终上线事实不被受阻历史覆盖。
+        bug['state'] = bug_state(bug['prs'], False, blocked, closed_no_fix)
+        if bug['state'] == 'closed_no_fix':
+            bug['noFixReason'] = ((daily_bug.get('noFixClose') or {}).get('reason')
+                                  or '已核实无需改码并结案')
+        elif bug['state'] == 'blocked':
             bug['blockedReason'] = ((receipt_item.get('blocker') or {}).get('reason') if is_v3_bug and receipt
                                     else (daily_bug.get('blocker') or {}).get('reason')) or '修复受阻，保留现场'
         elif bug['state'] != 'released' and bug['deliveryPermalink']:

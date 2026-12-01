@@ -12,6 +12,8 @@ from pathlib import Path
 
 TERMINAL = {'delivered', 'duplicate', 'excluded', 'cs_followed', 'cancelled'}
 STATES = TERMINAL | {'ready', 'investigating', 'confirmed', 'waiting_repair', 'suspended_external', 'skipped_failure', 'paused'}
+NO_FIX_CLOSE_KINDS = {'already_fixed', 'investigation_invalidated', 'product_decision_required'}
+STALE_REPO_ALIASES = {'second_desktop', 'moe/second_desktop'}
 FINISHED_BATCHES = {'completed', 'finished_with_skips'}
 STOPPED = {'cancelled', 'canceled', 'done'}
 IN_FLIGHT = {'queued', 'dispatched', 'running', 'waiting_local_directory'}
@@ -111,11 +113,33 @@ def valid_external_block(item):
         return False
 
 
+def valid_main_check(main_check):
+    """校验确认可修项的 origin/main 最新基线核对结构，防止读过期本地目录或漏查近期已合并 PR。"""
+    if not isinstance(main_check, dict):
+        return False
+    repo = main_check.get('targetRepo')
+    sha = main_check.get('verifiedMainSha')
+    if not text(repo) or repo.strip().lower() in STALE_REPO_ALIASES:
+        return False
+    if not isinstance(sha, str) or re.fullmatch(r'[0-9a-f]{7,40}', sha.strip()) is None:
+        return False
+    return (main_check.get('stillReproducibleOnMain') is True
+            and main_check.get('recentPrChecked') is True)
+
+
 def valid_confirmation(item):
     proof = item.get('verification') or {}
-    return (isinstance(proof, dict) and proof.get('fixable') is True
+    if not (isinstance(proof, dict) and proof.get('fixable') is True
             and proof.get('productDecisionRequired') is False
-            and all(text(proof.get(k)) for k in ('expectedBehaviorRef', 'observedDeviationRef', 'dedupeRef')))
+            and all(text(proof.get(k)) for k in ('expectedBehaviorRef', 'observedDeviationRef', 'dedupeRef'))):
+        return False
+    # 明确已修复或主干不再复现的候选禁止进入 confirmed。
+    if proof.get('alreadyFixed') is True or proof.get('stillReproducibleOnMain') is False:
+        return False
+    if 'mainCheck' in proof and proof.get('mainCheck') is not None:
+        if not text(proof.get('customerSymptomLinkRef')) or not valid_main_check(proof.get('mainCheck')):
+            return False
+    return True
 
 
 def verified_delivery(batch, bug_issue):
@@ -147,12 +171,28 @@ def verified_block(batch, bug_issue):
                for notice in batch.get('blockNotices') or [])
 
 
-def covers_queue(bug_ids, delivered, blocked):
-    """完整交付与受阻两组须恰好覆盖固定队列；受阻项解除并交付后从 blocked 移入 delivered。"""
-    if not isinstance(delivered, list) or not isinstance(blocked, list):
+def verified_no_fix_close(batch, bug_issue):
+    """已核实无需改码（主干/生产已修复、调查假设证伪或需产品决策）时，任务留档并写入父批次 noFixClosures 即可静默推进，无需发 Slack 受阻通知。"""
+    bug = meta(bug_issue, 'dailyBug') if bug_issue else {}
+    close = bug.get('noFixClose')
+    if (not bug_issue or bug.get('state') != 'closed_no_fix' or not isinstance(close, dict)
+            or close.get('kind') not in NO_FIX_CLOSE_KINDS
+            or not all(text(close.get(key)) for key in ('reason', 'evidenceRef'))):
         return False
-    settled = delivered + blocked
-    return all(isinstance(key, str) for key in settled) and sorted(settled) == sorted(bug_ids)
+    return any(isinstance(entry, dict) and entry.get('issueId') == bug_issue['id']
+               and entry.get('kind') == close['kind'] and text(entry.get('reason'))
+               for entry in batch.get('noFixClosures') or [])
+
+
+def covers_queue(bug_ids, delivered, blocked, closed_no_fix=None):
+    """完整交付、受阻与无需改码结案三组须互不重叠且恰好覆盖固定队列；受阻项解除并交付后从 blocked 移入 delivered。"""
+    closed_no_fix = [] if closed_no_fix is None else closed_no_fix
+    if not isinstance(delivered, list) or not isinstance(blocked, list) or not isinstance(closed_no_fix, list):
+        return False
+    settled = delivered + blocked + closed_no_fix
+    return (all(isinstance(key, str) for key in settled)
+            and len(set(settled)) == len(settled)
+            and sorted(settled) == sorted(bug_ids))
 
 
 def order(issue):
@@ -433,16 +473,36 @@ def round_plan(scan, issues, by_id, agent_id):
         return {'action': 'complete_round', 'issueId': scan['id'], 'outcome': 'finished_with_skips',
                 'reason': '保留真人跳过与未完成范围，不将跳过项标为完整交付'}
     delivered, blocked = batch.get('deliveredBugIds'), batch.get('blockedBugIds') or []
-    expected_outcome = 'finished_with_blocked' if blocked else 'engineering_delivery_completed'
-    if (batch.get('state') != 'completed' or batch.get('outcome') != expected_outcome
-            or not covers_queue(bug_ids, delivered, blocked)
-            or not all(verified_delivery(batch, bug) if bug['id'] in delivered else verified_block(batch, bug)
-                       for bug in bugs)):
-        raise QueueError('本轮修复尚未完整交付或受阻通知未核验，不能结束本轮')
+    closed_no_fix = batch.get('closedNoFixBugIds') or []
     if blocked:
-        return {'action': 'complete_round', 'issueId': scan['id'], 'outcome': 'finished_with_blocked',
-                'blockedIssueIds': blocked, 'reason': '固定队列已结束；受阻项保留现场，真人解除后在原任务补完'}
-    return {'action': 'complete_round', 'issueId': scan['id'], 'reason': '本轮全部调查与固定修复交付已核验'}
+        expected_outcome = 'finished_with_blocked'
+    elif closed_no_fix and not delivered:
+        expected_outcome = 'finished_no_fix_needed'
+    else:
+        expected_outcome = 'engineering_delivery_completed'
+    def _settled_ok(bug):
+        if bug['id'] in (delivered or []):
+            return verified_delivery(batch, bug)
+        if bug['id'] in blocked:
+            return verified_block(batch, bug)
+        return verified_no_fix_close(batch, bug)
+    if (batch.get('state') != 'completed' or batch.get('outcome') != expected_outcome
+            or not covers_queue(bug_ids, delivered, blocked, closed_no_fix)
+            or not all(_settled_ok(bug) for bug in bugs)):
+        raise QueueError('本轮修复尚未完整交付、结案或受阻通知未核验，不能结束本轮')
+    if blocked:
+        res = {'action': 'complete_round', 'issueId': scan['id'], 'outcome': 'finished_with_blocked',
+               'blockedIssueIds': blocked, 'reason': '固定队列已结束；受阻项保留现场，真人解除后在原任务补完'}
+        if closed_no_fix:
+            res['closedNoFixIssueIds'] = closed_no_fix
+        return res
+    if expected_outcome == 'finished_no_fix_needed':
+        return {'action': 'complete_round', 'issueId': scan['id'], 'outcome': 'finished_no_fix_needed',
+                'closedNoFixIssueIds': closed_no_fix, 'reason': '固定队列全部核实无需改码并已留档结案'}
+    res = {'action': 'complete_round', 'issueId': scan['id'], 'reason': '本轮全部调查与固定修复交付已核验'}
+    if closed_no_fix:
+        res['closedNoFixIssueIds'] = closed_no_fix
+    return res
 
 
 def round_bugs(scan, confirmed, by_id):
@@ -517,6 +577,10 @@ def batch_plan(batch_issue, issues, by_id, agent_id):
         return {'action': 'advance_after_delivery', 'issueId': current['id'], 'batchId': batch_issue['id'],
                 'nextIssueId': bug_ids[index] if index < len(bug_ids) else None,
                 'reason': '当前版本完整交付已回读，只补队列接续，不重复修复或等待人工审查'}
+    if verified_no_fix_close(batch, current):
+        return {'action': 'advance_after_no_fix', 'issueId': current['id'], 'batchId': batch_issue['id'],
+                'nextIssueId': bug_ids[index] if index < len(bug_ids) else None,
+                'reason': '已核实无需改码并留档结案，静默接下一项或结束批次，不发送受阻告警'}
     if verified_block(batch, current):
         return {'action': 'advance_after_block', 'issueId': current['id'], 'batchId': batch_issue['id'],
                 'nextIssueId': bug_ids[index] if index < len(bug_ids) else None,

@@ -13,10 +13,41 @@ import sys
 
 RECORD_MARKER = 'daily-investigation:v3'
 PLACEHOLDERS = {'', 'pending', 'pending-upload', 'pending_upload', 'tbd', 'todo', 'none', 'null'}
+STALE_REPO_ALIASES = {'second_desktop', 'moe/second_desktop'}
 
 
 class RecordError(ValueError):
     pass
+
+
+def validate_confirmed_record(record):
+    """新轮工位通过 duty-record.py 提交 confirmed 结论前的硬门禁校验。"""
+    if record.get('state') != 'confirmed':
+        return
+    ver = record.get('verification')
+    if not isinstance(ver, dict):
+        raise RecordError('confirmed 结论缺少 verification 对象')
+    if ver.get('fixable') is not True or ver.get('productDecisionRequired') is not False:
+        raise RecordError('confirmed 结论必须满足 fixable=true 且 productDecisionRequired=false')
+    if ver.get('alreadyFixed') is True or ver.get('stillReproducibleOnMain') is False:
+        raise RecordError('已修复或主干不再复现的候选禁止标为 confirmed，请按 duplicate/excluded 结案')
+    for key in ('expectedBehaviorRef', 'observedDeviationRef', 'dedupeRef', 'customerSymptomLinkRef'):
+        val = ver.get(key)
+        if not isinstance(val, str) or not val.strip():
+            raise RecordError(f'confirmed 结论缺少 verification.{key}')
+    mc = ver.get('mainCheck')
+    if not isinstance(mc, dict):
+        raise RecordError('confirmed 结论缺少 verification.mainCheck（须先 fetch origin/main 核对目标仓最新主干与近期合并 PR）')
+    repo = mc.get('targetRepo')
+    sha = mc.get('verifiedMainSha')
+    if not isinstance(repo, str) or not repo.strip() or repo.strip().lower() in STALE_REPO_ALIASES:
+        raise RecordError('verification.mainCheck.targetRepo 无效或指向过期本地目录（禁止使用 second_desktop）')
+    if not isinstance(sha, str) or re.fullmatch(r'[0-9a-f]{7,40}', sha.strip()) is None:
+        raise RecordError('verification.mainCheck.verifiedMainSha 必须是 7-40 位小写十六进制 commit SHA')
+    if mc.get('stillReproducibleOnMain') is not True:
+        raise RecordError('verification.mainCheck.stillReproducibleOnMain 必须为 true，已修复项禁止进入 confirmed')
+    if mc.get('recentPrChecked') is not True:
+        raise RecordError('verification.mainCheck.recentPrChecked 必须为 true，须先核对目标仓近 30 天已合并 PR 与本项目近期已交付任务')
 
 
 def _cli_base(args):
@@ -93,6 +124,7 @@ def submit(args, *, run_json=_run_json):
     record = json.loads(Path(args.record_json_file).read_text(encoding='utf-8'))
     if not isinstance(record, dict):
         raise RecordError('record-json-file 必须是 JSON 对象')
+    validate_confirmed_record(record)
     record.setdefault('schemaVersion', 1)
     record['mode'] = 'investigate'
     record['roundId'] = args.round_id

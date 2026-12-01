@@ -526,8 +526,9 @@ def repair(scan, issues, investigated, members, runs=None, warnings=None):
     confirmed = [row for row in members if queue.meta(row, 'dailyInvestigation')['state'] in queue.FIXABLE]
     bugs = queue.round_bugs(scan, confirmed, {row['id']: row for row in issues})
     complete = sum(queue.verified_delivery(batch, row) for row in bugs)
-    # 只统计已回读受阻通知的项；队列越过它们继续，受阻不计入完整交付。
+    # 只统计已回读受阻通知的项；队列越过它们继续，受阻与无需改码结案均不计入完整交付。
     blocked = sum(queue.verified_block(batch, row) for row in bugs)
+    closed_no_fix = sum(queue.verified_no_fix_close(batch, row) for row in bugs)
     state = 'repairing'
     if batch.get('state') in {'blocked', 'paused', 'cancelled'}:
         state = batch['state']
@@ -536,13 +537,17 @@ def repair(scan, issues, investigated, members, runs=None, warnings=None):
         if final['action'] != 'complete_round':
             raise queue.QueueError('修复完成标记缺少对应版本的完整交付回执')
         state = {'finished_with_skips': 'completed_with_skips',
-                 'finished_with_blocked': 'completed_with_blocked'}.get(final.get('outcome'), 'completed')
+                 'finished_with_blocked': 'completed_with_blocked',
+                 'finished_no_fix_needed': 'completed'}.get(final.get('outcome'), 'completed')
     current = batch.get('currentIssueId')
     if state == 'repairing' and (type(batch.get('index')) is not int
             or not 1 <= batch['index'] <= len(bugs) or current != bugs[batch['index'] - 1]['id']):
         raise queue.QueueError('固定修复游标与当前任务不一致')
-    return {'state': state, 'completed': complete, 'blocked': blocked, 'total': len(bugs), 'index': batch.get('index'),
-            'currentIssueId': current}, bugs
+    result = {'state': state, 'completed': complete, 'blocked': blocked, 'total': len(bugs),
+              'index': batch.get('index'), 'currentIssueId': current}
+    if closed_no_fix:
+        result['closedNoFix'] = closed_no_fix
+    return result, bugs
 
 
 

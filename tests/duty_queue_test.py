@@ -852,6 +852,83 @@ class SnapshotTests(unittest.TestCase):
             queue.next_action([scan, lane, lane2, bad_bug], [], project_id='project', agent_id='agent',
                               current_issue_id='scan', round_id='scan')
 
+    def test_valid_confirmation_enforces_main_check_and_rejects_already_fixed(self):
+        base = {
+            'fixable': True,
+            'productDecisionRequired': False,
+            'expectedBehaviorRef': 'r#expected',
+            'observedDeviationRef': 'r#observed',
+            'dedupeRef': 'r#dedupe',
+            'customerSymptomLinkRef': 'r#causal',
+        }
+        self.assertFalse(queue.valid_confirmation({'verification': {**base, 'alreadyFixed': True}}))
+        self.assertFalse(queue.valid_confirmation({'verification': {**base, 'stillReproducibleOnMain': False}}))
+        good_mc = {
+            'targetRepo': 'MoeGolibrary/Boarding_Desktop',
+            'verifiedMainSha': '9d7ef65899436ce3dba433624d30241b1bc46b29',
+            'stillReproducibleOnMain': True,
+            'recentPrChecked': True,
+        }
+        self.assertTrue(queue.valid_confirmation({'verification': {**base, 'mainCheck': good_mc}}))
+        # 过期本地目录名、非法 SHA、未查近期 PR、缺少因果链均须拒绝
+        self.assertFalse(queue.valid_confirmation({'verification': {
+            **base, 'mainCheck': {**good_mc, 'targetRepo': 'Moe/second_desktop'},
+        }}))
+        self.assertFalse(queue.valid_confirmation({'verification': {
+            **base, 'mainCheck': {**good_mc, 'verifiedMainSha': 'main'},
+        }}))
+        self.assertFalse(queue.valid_confirmation({'verification': {
+            **base, 'mainCheck': {**good_mc, 'recentPrChecked': False},
+        }}))
+        no_link = {k: v for k, v in base.items() if k != 'customerSymptomLinkRef'}
+        self.assertFalse(queue.valid_confirmation({'verification': {**no_link, 'mainCheck': good_mc}}))
+
+    def test_no_fix_close_advances_silently_and_completes_round_without_blocked_flag(self):
+        scan = issue('scan', dailyScan={'coverageComplete': True},
+                     dailyExecution={'schemaVersion': 1, 'policy': 'lane_investigation_serial_repair_v2',
+                                     'laneCount': 2, 'repairConcurrency': 1,
+                                     'schedulerRevision': 'a' * 40, 'runtimeId': 'rt'})
+        inv_a = candidate('a', state='waiting_repair')
+        inv_b = candidate('b', state='waiting_repair')
+        freeze(scan, [inv_a, inv_b], complete=True)
+        bug_a, bug_b = add_repair(scan, [inv_a, inv_b])
+        bug_a['metadata']['dailyBug'].update(
+            state='closed_no_fix',
+            noFixClose={'kind': 'already_fixed', 'reason': '已由 PR #7468 修复', 'evidenceRef': 'PR#7468'},
+        )
+        # 缺少父批次 noFixClosures 时不得越过
+        step = queue.next_action([scan, inv_a, inv_b, bug_a, bug_b], [], project_id='project', agent_id='agent',
+                                 current_issue_id=bug_a['id'], round_id='scan')
+        self.assertEqual(step['action'], 'resume_repair')
+
+        # 补齐父批次 noFixClosures 后返回 advance_after_no_fix，无需 Slack 通知
+        scan['metadata']['dailyBatch']['noFixClosures'] = [
+            {'issueId': bug_a['id'], 'kind': 'already_fixed', 'reason': '已由 PR #7468 修复'},
+        ]
+        step = queue.next_action([scan, inv_a, inv_b, bug_a, bug_b], [], project_id='project', agent_id='agent',
+                                 current_issue_id=bug_a['id'], round_id='scan')
+        self.assertEqual(step['action'], 'advance_after_no_fix')
+        self.assertEqual(step['nextIssueId'], bug_b['id'])
+
+        # 两项均为 closed_no_fix 时，批次以 finished_no_fix_needed 正常结束
+        bug_b['metadata']['dailyBug'].update(
+            state='closed_no_fix',
+            noFixClose={'kind': 'investigation_invalidated', 'reason': '原假设证伪', 'evidenceRef': 'report#1'},
+        )
+        scan['metadata']['dailyBatch'].update(
+            state='completed', currentIssueId=None, outcome='finished_no_fix_needed',
+            deliveredBugIds=[], blockedBugIds=[], closedNoFixBugIds=[bug_a['id'], bug_b['id']],
+            noFixClosures=[
+                {'issueId': bug_a['id'], 'kind': 'already_fixed', 'reason': '已由 PR #7468 修复'},
+                {'issueId': bug_b['id'], 'kind': 'investigation_invalidated', 'reason': '原假设证伪'},
+            ],
+        )
+        done = queue.next_action([scan, inv_a, inv_b, bug_a, bug_b], [], project_id='project', agent_id='agent',
+                                 current_issue_id=bug_b['id'], round_id='scan')
+        self.assertEqual(done['action'], 'complete_round')
+        self.assertEqual(done['outcome'], 'finished_no_fix_needed')
+        self.assertEqual(done['closedNoFixIssueIds'], [bug_a['id'], bug_b['id']])
+
 
 if __name__ == '__main__':
     unittest.main()
