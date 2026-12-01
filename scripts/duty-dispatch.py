@@ -767,6 +767,147 @@ def repair_advance(native, journal, scope, *, continue_repair=False):
     raise Error('修复队列接续超过固定清单长度')
 
 
+def repair_register(native, journal, scope, bug_map):
+    """原子登记本轮固定修复队列：由代码强制写入 dailyBug.investigationIssueId、预校验 round_bugs、
+    持久化父批次并启动首项，消除手工拼接 JSON 写错候选身份的风险。"""
+    if not isinstance(bug_map, list) or not bug_map:
+        raise Error('修复队列映射文件必须是非空 JSON 数组')
+    normalized = []
+    seen_candidates, seen_issues = set(), set()
+    for entry in bug_map:
+        if not isinstance(entry, dict):
+            raise Error('修复队列映射项必须是 JSON 对象')
+        raw_cid, raw_iid = entry.get('candidateId'), entry.get('issueId')
+        if not queue.text(raw_cid) or not queue.text(raw_iid):
+            raise Error('修复队列映射项必须包含非空 candidateId 与 issueId')
+        cid, iid = raw_cid.strip(), raw_iid.strip()
+        if cid in seen_candidates or iid in seen_issues:
+            raise Error('修复队列映射存在重复 candidateId 或 issueId')
+        seen_candidates.add(cid)
+        seen_issues.add(iid)
+        normalized.append((cid, iid))
+
+    snapshot = native.snapshot(round_id=scope['round_id'])
+    reopen_round_if_agent_done(native, snapshot, scope['round_id'], scope['agent_id'])
+    agent, issues, runs = snapshot['agent'], snapshot['issues'], snapshot['runs']
+    if (agent.get('id') != scope['agent_id'] or agent.get('workspace_id') != scope['workspace_id']
+            or agent.get('runtime_id') != scope['runtime_id']
+            or agent.get('max_concurrent_tasks') not in queue.ALLOWED_CONCURRENCY):
+        raise Error('Agent 身份、Runtime 或并发现场不符')
+    by_id = {row['id']: row for row in issues}
+    round_id = scope['round_id']
+    if len(by_id) != len(issues) or round_id not in by_id or scope['current_issue'] != round_id:
+        raise Error('repair-register 必须在原扫描任务上执行且项目分页完整')
+    scan = by_id[round_id]
+    execution(scan, scope['revision'], scope['runtime_id'])
+    if (scan.get('project_id') != scope['project_id'] or scan.get('workspace_id') != scope['workspace_id']
+            or scan.get('assignee_id') != scope['agent_id'] or scan.get('status') in queue.STOPPED):
+        raise Error('原扫描归属不符或已结束，不能登记修复队列')
+    active = [run for run in runs if run.get('status') in queue.IN_FLIGHT]
+    if scope['current_run'] is not None:
+        own = [run for run in active if run.get('id') == scope['current_run']]
+        if (len(own) != 1 or own[0].get('issue_id') != round_id
+                or own[0].get('agent_id') != scope['agent_id']
+                or own[0].get('runtime_id') != scope['runtime_id']
+                or own[0].get('workspace_id') != scope['workspace_id']
+                or own[0].get('status') != 'running'):
+            raise Error('调用者没有对应的真实执行中 run')
+
+    step = queue.next_action(issues, runs, project_id=scope['project_id'], agent_id=scope['agent_id'],
+                             current_issue_id=round_id, round_id=round_id)
+    if step['action'] == 'wait_repair_slot':
+        return step
+    if step['action'] != 'prepare_round_repair':
+        raise Error(f"当前轮次不处于待登记修复状态：{step['action']}")
+
+    members, pending = queue.round_candidates(scan, issues, scope['agent_id'])
+    if pending:
+        raise Error('尚有未完成调查，禁止登记修复队列')
+    confirmed = [row for row in members if queue.meta(row, 'dailyInvestigation')['state'] in queue.FIXABLE]
+    confirmed_by_candidate = {queue.meta(row, 'dailyInvestigation')['candidateId']: row for row in confirmed}
+    if set(seen_candidates) != set(confirmed_by_candidate):
+        raise Error('修复队列映射与本轮已确认可修候选集合不一致')
+
+    bug_ids = [iid for _, iid in normalized]
+    for cid, iid in normalized:
+        bug = by_id.get(iid)
+        if not bug or bug.get('parent_issue_id') != round_id:
+            raise Error(f'修复子任务缺失或父任务不是原扫描：{iid}')
+        if bug.get('project_id') != scope['project_id'] or bug.get('workspace_id') != scope['workspace_id']:
+            raise Error(f'修复子任务不属于指定项目与工作区：{iid}')
+        if bug.get('status') in queue.STOPPED or bug.get('assignee_id') not in (None, scope['agent_id']):
+            raise Error(f'修复子任务已关闭或已转交：{iid}')
+
+    # 先在内存快照校验完整登记结果（含 round_bugs 与游标不变量），再执行真实持久化。
+    total = len(normalized)
+    planned_bugs = {}
+    for idx, (cid, iid) in enumerate(normalized, 1):
+        inv_id = confirmed_by_candidate[cid]['id']
+        planned_bugs[iid] = {
+            'mode': 'bug',
+            'batchId': round_id,
+            'index': idx,
+            'total': total,
+            'candidateId': cid,
+            'investigationIssueId': inv_id,
+            'state': 'queued' if idx == 1 else 'ready',
+            'deliveryVersion': 0,
+            'reviewState': 'pending',
+        }
+    old_batch = queue.meta(scan, 'dailyBatch')
+    updated_batch = {
+        'mode': 'scan',
+        'state': 'running',
+        'bugIds': bug_ids,
+        'index': 1,
+        'total': total,
+        'currentIssueId': bug_ids[0],
+        'deliveryVersion': 0,
+        'advancePolicy': 'after_verified_delivery',
+        'deliveredBugIds': [],
+        'completedDeliveries': [],
+    }
+    old_round = queue.meta(scan, 'dailyRound')
+    updated_round = {k: v for k, v in old_round.items() if k != 'waitRepairSlot'}
+    updated_round['state'] = 'repairing'
+
+    sim_issues = []
+    for row in issues:
+        if row['id'] == round_id:
+            sim_issues.append({**row, 'metadata': {**(row.get('metadata') or {}),
+                                                   'dailyBatch': updated_batch, 'dailyRound': updated_round}})
+        elif row['id'] in planned_bugs:
+            sim_issues.append({**row, 'metadata': {**(row.get('metadata') or {}), 'dailyBug': planned_bugs[row['id']]}})
+        else:
+            sim_issues.append(row)
+    verified_next = queue.next_action(sim_issues, runs, project_id=scope['project_id'], agent_id=scope['agent_id'],
+                                      current_issue_id=round_id, round_id=round_id)
+    if verified_next.get('action') != 'resume_repair' or verified_next.get('issueId') != bug_ids[0]:
+        raise Error(f"登记预校验未通过，期望 resume_repair({bug_ids[0]})，实际 {verified_next}")
+
+    fresh_scan = native.issue(round_id)
+    if (queue.meta(fresh_scan, 'dailyBatch') != old_batch or fresh_scan.get('status') in queue.STOPPED
+            or fresh_scan.get('assignee_id') != scope['agent_id']):
+        raise Error('父扫描已变化、关闭或转交，停止登记修复队列')
+
+    for _, iid in normalized:
+        native.metadata(iid, 'dailyBug', planned_bugs[iid])
+    native.metadata(round_id, 'dailyBatch', updated_batch)
+    native.metadata(round_id, 'dailyRound', updated_round)
+    native.metadata(round_id, 'dailyDispatch', {
+        'schemaVersion': 1, 'phase': 'repairing', 'total': total, 'completed': 0, 'remaining': total})
+
+    first_row = native.issue(bug_ids[0])
+    if first_row.get('status') == 'backlog':
+        native.status(bug_ids[0], 'todo')
+    receipt = repair_launch(native, journal, round_id, bug_ids[0], scope, successor=False)
+    if receipt.get('exhausted'):
+        return {'action': 'attention', 'issueId': bug_ids[0], 'runIds': receipt['runIds'],
+                'reason': f"首项修复已达自动续跑上限（{receipt['limit']} 次），保留现场待人工核对"}
+    return {'action': 'dispatch_repair', 'roundId': round_id, 'bugIds': bug_ids,
+            'issueId': bug_ids[0], 'receipts': [receipt]}
+
+
 def release_repair(native, journal, *, agent_id, runtime_id, project_id):
     """一条修复队列结束后，唤起最早一条已完成调查、等待修复名额的轮次去登记修复。"""
     snapshot = native.snapshot()
@@ -803,25 +944,31 @@ def release_repair(native, journal, *, agent_id, runtime_id, project_id):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('plan', 'advance', 'recover', 'release-repair', 'repair-advance'))
+    parser.add_argument('command', choices=('plan', 'advance', 'recover', 'release-repair', 'repair-advance', 'repair-register'))
     for name in ('server-url', 'workspace-id', 'project-id', 'agent-id', 'runtime-id'):
         parser.add_argument('--' + name, required=True)
     for name in ('round-id', 'current-issue', 'current-run', 'revision'):
         parser.add_argument('--' + name)
     parser.add_argument('--continue-repair', action='store_true',
                         help='仅用于 repair-advance：当前修复项尚未达到完整交付且非真实受阻、本轮须退出时，为当前修复项有界排入一个后继续跑（上限 3 次）')
+    parser.add_argument('--bug-map-file',
+                        help='仅用于 repair-register：JSON 文件路径，内容为 [{"candidateId":"...","issueId":"..."}]')
     args = parser.parse_args()
     scope = {key: getattr(args, key) for key in ('workspace_id', 'project_id', 'agent_id', 'runtime_id',
                                                 'round_id', 'current_issue', 'current_run', 'revision')}
     try:
         if args.continue_repair and args.command != 'repair-advance':
             raise Error('--continue-repair 仅适用于 repair-advance')
+        if args.bug_map_file and args.command != 'repair-register':
+            raise Error('--bug-map-file 仅适用于 repair-register')
+        if args.command == 'repair-register' and not args.bug_map_file:
+            raise Error('repair-register 必须提供 --bug-map-file')
         # 同一 Runtime 上全部 worktree 共用；调用方不能指定另一个锁路径绕过互斥。
         ids = [args.workspace_id, args.project_id, args.agent_id] + ([args.round_id] if args.round_id else [])
         for value in ids:
             if re.fullmatch(r'[a-zA-Z0-9-]+', value) is None:
                 raise Error('作用域 ID 格式无效')
-        required = [key for key in scope if key != 'current_run' or args.command not in {'recover', 'repair-advance'}]
+        required = [key for key in scope if key != 'current_run' or args.command not in {'recover', 'repair-advance', 'repair-register'}]
         if args.command != 'release-repair' and not all(scope[key] for key in required):
             raise Error('必须提供轮次、当前任务与固定版本；plan/advance 还必须提供当前运行')
         root = Path.home() / '.config/moego/daily-bug-duty/dispatch' / args.workspace_id / args.agent_id
@@ -833,6 +980,9 @@ def main():
             elif args.command == 'repair-advance':
                 result = repair_advance(native, Journal(root / (args.round_id + '.json')), scope,
                                         continue_repair=args.continue_repair)
+            elif args.command == 'repair-register':
+                bug_map = json.loads(Path(args.bug_map_file).read_text(encoding='utf-8'))
+                result = repair_register(native, Journal(root / (args.round_id + '.json')), scope, bug_map)
             elif args.command in {'advance', 'recover'}:
                 result = advance(native, Journal(root / (args.round_id + '.json')), scope,
                                  recovering=args.command == 'recover')

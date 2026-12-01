@@ -1301,5 +1301,90 @@ class ScreeningGateTests(unittest.TestCase):
                          ['intercom:a', 'intercom:b', 'intercom:c', 'intercom:d'])
 
 
+class RepairRegisterTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+
+    def ready_round(self, other_round=False):
+        data = lane_snapshot(['a', 'b'], other_round=other_round)
+        scan, lanes = data['issues'][0], data['issues'][1:3]
+        lane_freeze(scan, ['a', 'b'], complete=True)
+        conclude(lanes[0], 'a', 'confirmed')
+        conclude(lanes[1], 'b', 'confirmed')
+        scan['metadata']['dailyRound']['state'] = 'ready_repair'
+        scan['metadata']['dailyRound']['waitRepairSlot'] = {'action': 'wait_repair_slot', 'blockingBatchId': 'old'}
+        scan['metadata']['dailyBatch'] = {
+            'mode': 'scan', 'state': 'scanning', 'bugIds': [], 'index': 0, 'total': 0,
+            'currentIssueId': None, 'deliveryVersion': 0, 'advancePolicy': 'after_verified_delivery',
+            'deliveredBugIds': [], 'completedDeliveries': [],
+        }
+        bug1 = {**issue('bug-a'), 'parent_issue_id': 'scan', 'workspace_id': 'workspace', 'status': 'backlog', 'assignee_id': None}
+        bug2 = {**issue('bug-b'), 'parent_issue_id': 'scan', 'workspace_id': 'workspace', 'status': 'backlog', 'assignee_id': None}
+        data['issues'].extend([bug1, bug2])
+        return data
+
+    def register(self, native, bug_map, scope=SCOPE):
+        with dispatch.locked(self.root / 'dispatch.lock'):
+            return dispatch.repair_register(native, dispatch.Journal(self.root / 'journal.json'), scope, bug_map)
+
+    def test_register_writes_canonical_investigation_ids_validates_queue_and_starts_first(self):
+        native = FakeNative(self.ready_round())
+        bug_map = [
+            {'candidateId': 'intercom:a', 'issueId': 'bug-a'},
+            {'candidateId': 'intercom:b', 'issueId': 'bug-b'},
+        ]
+        result = self.register(native, bug_map)
+        self.assertEqual(result['action'], 'dispatch_repair')
+        self.assertEqual(result['bugIds'], ['bug-a', 'bug-b'])
+        self.assertEqual(result['issueId'], 'bug-a')
+        self.assertEqual(native.starts, ['bug-a'])
+        bug_a = native.issue('bug-a')
+        bug_b = native.issue('bug-b')
+        self.assertEqual(bug_a['status'], 'todo')
+        self.assertEqual(bug_a['metadata']['dailyBug']['investigationIssueId'], 'scan:intercom:a')
+        self.assertEqual(bug_b['metadata']['dailyBug']['investigationIssueId'], 'scan:intercom:b')
+        self.assertEqual((bug_a['metadata']['dailyBug']['index'], bug_b['metadata']['dailyBug']['index']), (1, 2))
+        scan = native.issue('scan')
+        self.assertEqual(scan['metadata']['dailyBatch']['bugIds'], ['bug-a', 'bug-b'])
+        self.assertEqual(scan['metadata']['dailyBatch']['currentIssueId'], 'bug-a')
+        self.assertEqual(scan['metadata']['dailyRound']['state'], 'repairing')
+        self.assertNotIn('waitRepairSlot', scan['metadata']['dailyRound'])
+        # 登记后用 duty-queue.py 只读核验必须直接通过并返回 resume_repair。
+        next_step = dispatch.queue.next_action(
+            native.data['issues'], [], project_id='project', agent_id='agent',
+            current_issue_id='scan', round_id='scan')
+        self.assertEqual((next_step['action'], next_step['issueId']), ('resume_repair', 'bug-a'))
+
+    def test_register_returns_wait_repair_slot_when_other_batch_is_active(self):
+        data = self.ready_round(other_round=True)
+        old = next(row for row in data['issues'] if row['id'] == 'old')
+        old['metadata']['dailyBatch']['mode'] = 'scan'
+        native = FakeNative(data)
+        bug_map = [
+            {'candidateId': 'intercom:a', 'issueId': 'bug-a'},
+            {'candidateId': 'intercom:b', 'issueId': 'bug-b'},
+        ]
+        result = self.register(native, bug_map)
+        self.assertEqual((result['action'], result['blockingBatchId']), ('wait_repair_slot', 'old'))
+        self.assertEqual((native.writes, native.starts), ([], []))
+
+    def test_register_rejects_mismatched_candidates_or_wrong_parent_without_partial_writes(self):
+        native = FakeNative(self.ready_round())
+        with self.assertRaisesRegex(dispatch.Error, '已确认可修候选集合不一致'):
+            self.register(native, [{'candidateId': 'intercom:a', 'issueId': 'bug-a'}])
+        self.assertEqual((native.writes, native.starts), ([], []))
+
+        bug_b = next(row for row in native.data['issues'] if row['id'] == 'bug-b')
+        bug_b['parent_issue_id'] = 'other'
+        with self.assertRaisesRegex(dispatch.Error, '父任务不是原扫描'):
+            self.register(native, [
+                {'candidateId': 'intercom:a', 'issueId': 'bug-a'},
+                {'candidateId': 'intercom:b', 'issueId': 'bug-b'},
+            ])
+        self.assertEqual((native.writes, native.starts), ([], []))
+
+
 if __name__ == '__main__':
     unittest.main()

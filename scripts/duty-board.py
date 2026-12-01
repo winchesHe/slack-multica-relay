@@ -401,6 +401,13 @@ def progress_rows(progress):
         if fix.get('blocked'):
             # 受阻回执是历史工程事实，当前是否已上线由 PR 状态判断，不能等同于不上线数。
             fix_text += f" · 受阻留档 {fix['blocked']} 项"
+    elif fix['state'] == 'waiting_slot':
+        blocker_label = fix.get('blockingBatchIdentifier') or fix.get('blockingBatchId') or '前轮批次'
+        fix_text = f"等待前轮修复名额（被 {blocker_label} 占用，本轮待修 {fix['total']} 项）"
+        if fix.get('blockingBatchActive') is False:
+            fix_text += ' · 前轮当前无在途运行，待核对'
+    elif fix['state'] == 'ready_repair':
+        fix_text = f"调查已汇总，待登记固定修复队列（{fix['total']} 项）"
     else:
         fix_text = {'not_started': '尚未开始，等待全轮调查与汇总', 'preparing': '固定修复清单登记中',
                     'not_needed': '本轮无新增可修项', 'attention': '交付证据或暂停现场待核对'}[fix['state']]

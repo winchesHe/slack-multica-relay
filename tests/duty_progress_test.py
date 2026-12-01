@@ -624,5 +624,53 @@ class BoardStagesTests(unittest.TestCase):
                 board.load_issues('project')
 
 
+    def test_waiting_repair_slot_surfaces_blocking_batch_and_stalled_warning(self):
+        scan, _ = fixture([])
+        scan['identifier'] = 'GRM-2285'
+        lanes = lane_freeze(scan, ['a'])
+        conclude(lanes[0], 'a', 'confirmed')
+        scan['metadata']['dailyRound'].update(
+            state='ready_repair',
+            investigationComplete=True,
+            investigationIndex={'attachmentId': 'att-idx'},
+            waitRepairSlot={'action': 'wait_repair_slot', 'blockingBatchId': 'old-scan'},
+        )
+        old_scan = {
+            'id': 'old-scan', 'identifier': 'GRM-2237', 'project_id': 'project', 'workspace_id': 'workspace',
+            'assignee_id': 'agent', 'status': 'in_progress', 'created_at': '2026-10-20T00:00:00Z',
+            'metadata': {
+                'dailyBatch': {'mode': 'scan', 'state': 'running', 'bugIds': ['old-bug'],
+                               'index': 1, 'total': 1, 'currentIssueId': 'old-bug'},
+            },
+        }
+        # 前轮无在途运行：应识别 waiting_slot、标记 blockingBatchActive=False 并产出阻塞告警。
+        stalled = snapshot(scan, [old_scan, scan, *lanes], runs=[])
+        self.assertEqual(stalled['repair']['state'], 'waiting_slot')
+        self.assertEqual(stalled['repair']['blockingBatchIdentifier'], 'GRM-2237')
+        self.assertFalse(stalled['repair']['blockingBatchActive'])
+        self.assertEqual(stalled['repair']['total'], 1)
+        self.assertIn('GRM-2237 当前无在途运行', '\n'.join(stalled['warnings']))
+        self.assertIn('解除阻塞批次 GRM-2237', stalled['nextAction'])
+        rows_text = dict(board.progress_rows(stalled))['修复']
+        self.assertIn('被 GRM-2237 占用', rows_text)
+        self.assertIn('前轮当前无在途运行，待核对', rows_text)
+
+        # 前轮正常运行中：无 stalled warning，下一步展示等待前轮完成。
+        active_run = {'issue_id': 'old-bug', 'agent_id': 'agent', 'status': 'running'}
+        running = snapshot(scan, [old_scan, scan, *lanes], runs=[active_run])
+        self.assertEqual(running['repair']['state'], 'waiting_slot')
+        self.assertTrue(running['repair']['blockingBatchActive'])
+        self.assertEqual(running['warnings'], [])
+        self.assertIn('等待前轮批次 GRM-2237 完成修复', running['nextAction'])
+        self.assertNotIn('前轮当前无在途运行', dict(board.progress_rows(running))['修复'])
+
+        # 前轮完成后：本轮不再误报「等待全轮调查与汇总」，而是显示待登记固定修复队列。
+        old_scan['metadata']['dailyBatch']['state'] = 'completed'
+        ready = snapshot(scan, [old_scan, scan, *lanes], runs=[])
+        self.assertEqual((ready['repair']['state'], ready['repair']['total']), ('ready_repair', 1))
+        self.assertIn('待登记固定修复队列（1 项）', dict(board.progress_rows(ready))['修复'])
+        self.assertIn('登记本轮 1 项固定修复队列', ready['nextAction'])
+
+
 if __name__ == '__main__':
     unittest.main()
