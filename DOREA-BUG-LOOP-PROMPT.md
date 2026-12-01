@@ -63,7 +63,7 @@ Owner：<Owner 通知写法>；诊断结果将回复在本 thread。[dorea-bug-a
 ```markdown
 **AI-XXX｜待合入确认**（`<目标分支>` · <Tier 1|Tier 2>）
 - **修复结果**：<1 句修复效果与改动半径>
-- **验收结果**：<适用门禁 G-01～G-04 实测结论 + 独立审查 PASS 摘要>
+- **验收结果**：<适用门禁 G-01～G-04 实测结论（附模型/档位、MCP 与 Prompt 版本摘要）+ 独立审查 PASS 摘要>
 - **交付 PR**：[PR #xxxx](<PR URL>)（CI 绿灯，未自动合入，待人工决策是否合入）
 - **Jira**：保持现状（待合入后更新）
 <Owner 通知写法>：请查看 PR 与验收结果后决定是否合入；如需调整请回复 `@winches` 说明意见 ｜ [验收与审查证据](<Multica Issue URL>) [dorea-bug-agent]
@@ -104,14 +104,14 @@ Owner：<Owner 通知写法>；诊断结果将回复在本 thread。[dorea-bug-a
   - 明确提出修改/调整意见 → 记录意见，执行 `multica issue status <id> in_progress --no-start`，进入 Stage 3 按意见调整、重验并重新提交独立审查；
   - 明确告知已完成人工合入或放弃合入 → 回读 PR 实际状态：仅在 PR 已实测 `MERGED` 时才按需将 Jira 扭转至 `已解决` 并附评论，随后置 `done`（放弃合入则按指令处理并置 `done`）；
   - 普通讨论或未明确动作 → 重新挂起退出；**任何情况下主理人均不自动合入 PR**。
-- **若当前为 `blocked`（阻塞恢复）**：仅当授权人明确说明 blocker 已解除且核对到解除证据时，从 `resumePhase` 继续（变更方案须先重新审批）；普通评论不解除阻塞。
+- **若当前为 `blocked`（阻塞恢复）**：仅当授权人明确说明 blocker 已解除且核对到解除证据时，从 `resumePhase` 继续（变更方案须先重新审批）；普通评论不解除阻塞。复核环境/凭据类阻塞时必须实时重查最新本机文件与外部部署状态，不得直接沿用上一轮的“缺凭据”旧结论。
 
 ### Stage 3：`in_progress` / 修复与按适用性验收
 - **真实模式**：从最新 `origin/feature-mcp-server`（或核定目标分支）建独立 worktree → 最小半径实现（不顺手改无关模块）→ 串行执行具体文件路径的定向单测（`worker <= 2`；跳过超范围/超并发测试 Hook 并以定向测试替代，其余 Hook 照常执行）、lint 与构建 → 按 `github-workflow` / `review-brief` 提 PR → 同步 T2/Playground 并执行**适用**的验收门禁（不适用项说明理由；适用且失败项必须阻塞）：
   - **G-01**：Schema 缺参 Fuzz 与 Tool/Schema/业态包文案一致；
   - **G-02**：V1 + V2 双轨写后回读（仅涉预约/数据读写时适用）；
-  - **G-03**：默认 **`gpt-6-luna`** 真实模型复验，固定原始复现场景首次 `ValidationException=0`（如实保留所有失败记录，不擅换模型）；
-  - **G-04**：三端版本指纹对齐（代码/部署、工具/Schema、加载 Prompt）。
+  - **G-03**：默认使用 **`openai/gpt-5.6-terra`**（`reasoning_effort` 覆盖 **`low`** 与 **`medium`** 两档）执行真实模型复验，固定原始复现场景首次 `ValidationException=0`（如实保留所有失败记录，不擅换模型）。本机 `moego-ai-receptionist` 权威路径为 `/Users/moego-winches/Desktop/Company/AI-Agent/agent-workspace/代码/后端/moego-ai-receptionist`（凭据在 `playground/.env.local`），真实 Voice / LiveKit 复验亦可直接复用 `/Users/moego-winches/Desktop/Company/AI-Agent/agent-workspace/分支现场/后端/moego-ai-receptionist/feat-world-eval`（凭据在 `world-eval/.env.local`，含全套 `LIVEKIT_*` 与 `RECEPTIONIST_*`，入口 `world-eval/cli.py`）；禁止去旧目录 `person/agent-workspace/repo/...` 或仅靠浅层 `find` 即判定缺凭据；
+  - **G-04**：三端版本指纹对齐（代码/部署、工具/Schema、加载 Prompt）。**每次复验/实测运行日志（写入 Multica Issue 评论与 `verificationReceipt`）必须显式记录本次使用的完整版本快照**：模型 ID 与推理档位（如 `openai/gpt-5.6-terra`、`low` / `medium`）、**MCP 版本**（MCP 服务部署分支/commit SHA 或镜像版本 + Gateway `tools/list` 工具/Schema 版本指纹）、**Prompt 版本**（实际加载的 `pinned_prompt_versions` 如 `common@vXX`、`bd@vXX` 及规则版本 `pinned_rule_versions`）与被测代码分支/`headSha`、运行时环境。
 - **演练模式**：遵循「演练模式合同」，输出拟议半径与演练验收回执（`testMode: true`）。
 - 完整 `verificationReceipt` 写进 Issue 评论后，执行 `multica issue status <id> meta_review`（**不加 `--no-start`**），由 Workflow Handoff 移交独立审查官（Codex `gpt-6.1-sol high`）。
 

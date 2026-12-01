@@ -20,7 +20,7 @@
 | H-01 治本 | 核验核心根因与方案选择是否优先采用「结构消错 > 服务端宽容 > 报错转译 > 回包数据化 > 文字补丁」，拒绝偷懒堆 `NEVER/ALWAYS` 补丁或无依据吞错 |
 | H-02 文案一致 | Tool Desc / Schema Desc / 业态包薄路由与硬不变量零打架，参数、错误与业务语义与代码一致 |
 | H-03 diff 半径 | 对照已批准方案与完整 diff，确认未波及无关模块或顺手重构；演练确认未动真实业务分支 |
-| H-04 验收真实性 | 复核适用门禁（G-01～G-04）的原始证据；涉及模型调用时核对 `gpt-6-luna` 原始复现场景首次 `ValidationException=0` 且未隐去失败；演练核对 `simulated`/`not_executed` 如实标注 |
+| H-04 验收真实性 | 复核适用门禁（G-01～G-04）的原始证据；涉及模型调用时核对 `openai/gpt-5.6-terra`（`low` / `medium` 两档）原始复现场景首次 `ValidationException=0` 且未隐去失败，并核验实测日志与 `verificationReceipt` 已完整记录本次使用的模型与推理档位、MCP 版本（服务部署分支/commit 或镜像 + 工具/Schema 指纹）、Prompt 版本（`pinned_prompt_versions` 与规则版本）及代码/部署版本（缺版本记录不得判 `pass`）；演练核对 `simulated`/`not_executed` 如实标注 |
 | H-05 合入准备 | 最新 head 与目标分支无冲突、相关 CI/Lint 绿灯；其余 Hook 检查已执行，不合规的超范围/超并发测试 Hook 已用具体文件路径 + `worker <= 2` 的定向测试替代；演练标 `not_applicable` |
 | H-06 风险分级与交付准备 | 复核风险分级 `tier`（仅单领域低风险、无 DDL/工具增删改名/跨仓/公共底座或 `common` Prompt 为 `Tier 1`，其余为 `Tier 2`）；确认所有真实 PR 均保持未自动合入的 Ready 状态，且验收与审查证据足以支撑人工决策是否合入；演练核对隔离边界与交接条件（不检查尚未发生的最终发卡） |
 
