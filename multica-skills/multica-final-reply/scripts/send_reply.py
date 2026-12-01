@@ -16,8 +16,8 @@ if str(SCRIPT_DIR) not in sys.path:
 import run_context  # noqa: E402
 
 MAX_MARKDOWN_CHARS = 12000
-BOT_SIGNATURE_MRKDWN = ":agent_mdi_robot_outline_muted: Win's Bot :pacman_1::pacman_2::pacman_3::pacman_4:"
-BOT_SIGNATURE_FALLBACK = "Win's Bot"
+BOT_SIGNATURE_MRKDWN = ":agent_mdi_robot_outline_muted: win's bot :pacman_1::pacman_2::pacman_3::pacman_4:"
+BOT_SIGNATURE_FALLBACK = "win's bot"
 _CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
 _TS_RE = re.compile(r"^\d+\.\d{1,6}$")
 _PR_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*):(.+)$")
