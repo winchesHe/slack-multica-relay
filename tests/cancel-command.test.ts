@@ -65,6 +65,8 @@ describe("取消关键词配置", () => {
     (value) => {
       expect(matches("<@U123> cancel", value)).toBe(true);
       expect(matches("<@U123> 取消", value)).toBe(true);
+      expect(matches("<@U123> stop", value)).toBe(true);
+      expect(matches("<@U123> /stop", value)).toBe(true);
     },
   );
 
