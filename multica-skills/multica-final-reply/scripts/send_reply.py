@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import random
 import re
 import subprocess
 import sys
@@ -16,7 +17,12 @@ if str(SCRIPT_DIR) not in sys.path:
 import run_context  # noqa: E402
 
 MAX_MARKDOWN_CHARS = 12000
-BOT_SIGNATURE_MRKDWN = ":agent_mdi_robot_outline_muted: win's bot :pacman_1::pacman_2::pacman_3::pacman_4:"
+BOT_SIGNATURE_PREFIX = ":agent_mdi_robot_outline_muted: win's bot"
+BOT_SIGNATURE_EMOJIS = (
+    ":pacman_1::pacman_2::pacman_3::pacman_4:",
+    ":longdog_1::longdog_2::longdog_3::longdog_4:",
+    ":nyan_1::nyan_2::nyan_3::nyan_4:",
+)
 BOT_SIGNATURE_FALLBACK = "win's bot"
 _CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
 _TS_RE = re.compile(r"^\d+\.\d{1,6}$")
@@ -156,7 +162,7 @@ def build_footer(summary, prs, branches):
 
     model = stats.get("model")
     if isinstance(model, str) and model:
-        mrkdwn_parts.append(BOT_SIGNATURE_MRKDWN)
+        mrkdwn_parts.append(f"{BOT_SIGNATURE_PREFIX} {random.choice(BOT_SIGNATURE_EMOJIS)}")
         fallback_parts.append(BOT_SIGNATURE_FALLBACK)
 
     tools = stats.get("tools")
