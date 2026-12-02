@@ -59,11 +59,21 @@ class SendReplyTests(unittest.TestCase):
             ["MoeGolibrary/moego-server-grooming#1915:bugfix-invoice-null-items"],
             ["MoeGolibrary/moego-server-grooming:bugfix-invoice-null-items", "winchesHe/app:feat/a"],
         )
-        blocks, fallback = send_reply.build_payload("排查完成 :gude:", summary, prs, branches)
+        with patch.object(send_reply.random, "choice", return_value=":longdog_1::longdog_2::longdog_3::longdog_4:") as mock_choice:
+            blocks, fallback = send_reply.build_payload("排查完成 :gude:", summary, prs, branches)
+        mock_choice.assert_called_once_with(send_reply.BOT_SIGNATURE_EMOJIS)
+        self.assertEqual(
+            send_reply.BOT_SIGNATURE_EMOJIS,
+            (
+                ":pacman_1::pacman_2::pacman_3::pacman_4:",
+                ":longdog_1::longdog_2::longdog_3::longdog_4:",
+                ":nyan_1::nyan_2::nyan_3::nyan_4:",
+            ),
+        )
         self.assertEqual(blocks[0], {"type": "markdown", "text": "排查完成 :gude:"})
         stat_text = blocks[1]["elements"][0]["text"]
         self.assertIn(":agent_time: 1分35秒", stat_text)
-        self.assertIn(":agent_mdi_robot_outline_muted: win's bot :pacman_1::pacman_2::pacman_3::pacman_4:", stat_text)
+        self.assertIn(":agent_mdi_robot_outline_muted: win's bot :longdog_1::longdog_2::longdog_3::longdog_4:", stat_text)
         self.assertNotIn("gemini-4-hydrogen-high", stat_text)
         self.assertIn(":agent_tool: 12 tools", stat_text)
         self.assertIn(":agent_skill: 2 skills", stat_text)
