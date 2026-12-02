@@ -26,10 +26,12 @@ BOT_SIGNATURE_EMOJIS = (
 )
 BOT_SIGNATURE_FALLBACK = "win's bot"
 DEFAULT_MENTION_USER_ID = "U06GM8PAFEX"
+DEFAULT_CLEAR_REACTION_EMOJI = "lark_onesecond"
 _OWN_REPLY_MARKERS = ("win's bot", ":agent_multica_muted:", ":agent_mdi_robot_outline_muted:")
 _CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
 _TS_RE = re.compile(r"^\d+\.\d{1,6}$")
 _USER_ID_RE = re.compile(r"^[UW][A-Z0-9]+$")
+_EMOJI_NAME_RE = re.compile(r"^[a-z0-9_+-]+$")
 _PR_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*):(.+)$")
 _BRANCH_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+):(.+)$")
 _MRKDWN_LINK_RE = re.compile(r"<(https?://[^<>\s|]+)\|([^<>\n]+)>")
@@ -366,6 +368,60 @@ def post_issue_receipt_comment(
     return True, None
 
 
+def _is_no_reaction_error(stdout, stderr):
+    """判断 react --remove 失败是否为 Slack no_reaction（说明该身份下已无该表情）。"""
+    for raw in (stdout, stderr):
+        text = (raw or "").strip()
+        if not text:
+            continue
+        try:
+            parsed = json.loads(text)
+        except ValueError:
+            parsed = None
+        if isinstance(parsed, dict):
+            for key in ("error", "code", "message"):
+                val = parsed.get(key)
+                if isinstance(val, str) and "no_reaction" in val:
+                    return True
+        if "no_reaction" in text:
+            return True
+    return False
+
+
+def clear_trigger_reactions(
+    slack_script,
+    *,
+    channel,
+    timestamps,
+    emoji=DEFAULT_CLEAR_REACTION_EMOJI,
+    runner=subprocess.run,
+):
+    """Slack 回复发送成功后，尽力移除触发消息上的启动表情，失败仅记 warning 不影响发送结果。"""
+    cleared = []
+    warnings = []
+    for ts in timestamps:
+        cmd = [
+            sys.executable,
+            slack_script,
+            "react",
+            "--remove",
+            "--emoji", emoji,
+            "--channel", channel,
+            "--ts", ts,
+            "--as", "user",
+        ]
+        try:
+            proc = runner(cmd, capture_output=True, text=True, timeout=15)
+        except Exception:  # noqa: BLE001
+            warnings.append(f"清理启动表情 :{emoji}: 超时（ts={ts}，Slack 回复已发出）")
+            continue
+        if proc.returncode == 0 or _is_no_reaction_error(proc.stdout, proc.stderr):
+            cleared.append(ts)
+            continue
+        warnings.append(f"清理启动表情 :{emoji}: 失败（ts={ts}，Slack 回复已发出）")
+    return cleared, warnings
+
+
 def send_via_slack_cli(
     slack_script,
     *,
@@ -435,6 +491,9 @@ def main(argv=None):
     parser.add_argument("--ignore-followups", action="store_true", help="忽略发送前追问闸门（已合并追问后重发时使用）")
     parser.add_argument("--auto-issue-comment", action="store_true", help="Slack 发送成功后自动回写简短 Multica Issue 评论")
     parser.add_argument("--issue-comment-parent", default=None, help="可选：回写 Multica 评论的 --parent 评论 ID")
+    parser.add_argument("--clear-reaction-ts", action="append", default=[], help="发完后额外清除启动表情的消息 ts（可重复；默认已包含 --after-ts）")
+    parser.add_argument("--clear-reaction-emoji", default=DEFAULT_CLEAR_REACTION_EMOJI, help="发完后清除的启动表情名（默认 lark_onesecond）")
+    parser.add_argument("--keep-reaction", action="store_true", help="发完后保留启动表情，不执行自动清除")
     args = parser.parse_args(argv)
 
     try:
@@ -444,6 +503,21 @@ def main(argv=None):
             raise SendReplyError(f"thread_ts 格式无效：{args.thread_ts}")
         if args.after_ts is not None and not _TS_RE.fullmatch(args.after_ts.strip()):
             raise SendReplyError(f"after_ts 格式无效：{args.after_ts}")
+        clear_reaction_emoji = args.clear_reaction_emoji.strip().strip(":")
+        if not _EMOJI_NAME_RE.fullmatch(clear_reaction_emoji):
+            raise SendReplyError(f"clear_reaction_emoji 格式无效：{args.clear_reaction_emoji}")
+        reaction_targets = []
+        if not args.keep_reaction:
+            raw_targets = ([args.after_ts.strip()] if args.after_ts is not None else []) + [
+                ts.strip() for ts in (args.clear_reaction_ts or [])
+            ]
+            seen_targets = set()
+            for ts in raw_targets:
+                if not _TS_RE.fullmatch(ts):
+                    raise SendReplyError(f"clear_reaction_ts 格式无效：{ts}")
+                if ts not in seen_targets:
+                    seen_targets.add(ts)
+                    reaction_targets.append(ts)
         mention_user_id = (args.mention_user or os.environ.get("RELAY_OWNER_SLACK_USER_ID") or DEFAULT_MENTION_USER_ID).strip()
         if not _USER_ID_RE.fullmatch(mention_user_id):
             raise SendReplyError(f"mention_user 格式无效：{mention_user_id}")
@@ -499,7 +573,7 @@ def main(argv=None):
         if pending_followups:
             print(json.dumps({
                 "status": "pending_followups",
-                "message": "原线程在当前触发消息之后有新的 @ 追问，请合并进回复后加 --ignore-followups 重发",
+                "message": "原线程在当前触发消息之后有新的 @ 追问，请合并进回复后加 --ignore-followups（可附带 --clear-reaction-ts <追问ts> 一并清除追问启动表情）重发",
                 "pending_followups": pending_followups,
             }, ensure_ascii=False))
             return 3
@@ -547,16 +621,50 @@ def main(argv=None):
 
     permalink = parsed_stdout.get("permalink") if isinstance(parsed_stdout, dict) else None
     issue_comment_posted = None
-    if args.auto_issue_comment and not args.dry_run:
-        posted, comment_warn = post_issue_receipt_comment(
-            args.issue,
-            body_markdown=raw_body,
-            permalink=permalink,
-            parent_comment_id=args.issue_comment_parent,
-        )
-        issue_comment_posted = posted
+    reactions_cleared = None
+    should_comment = bool(args.auto_issue_comment) and not args.dry_run
+    should_clear_reactions = bool(reaction_targets) and not args.dry_run
+
+    # 发送成功后并发执行 Multica 回执评论与触发消息启动表情清理，零额外串行耗时。
+    if should_comment and should_clear_reactions:
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            comment_fut = pool.submit(
+                post_issue_receipt_comment,
+                args.issue,
+                body_markdown=raw_body,
+                permalink=permalink,
+                parent_comment_id=args.issue_comment_parent,
+            )
+            clear_fut = pool.submit(
+                clear_trigger_reactions,
+                slack_script,
+                channel=args.channel.strip(),
+                timestamps=reaction_targets,
+                emoji=clear_reaction_emoji,
+            )
+            issue_comment_posted, comment_warn = comment_fut.result()
+            reactions_cleared, clear_warns = clear_fut.result()
         if comment_warn:
             warnings.append(comment_warn)
+        warnings.extend(clear_warns)
+    else:
+        if should_comment:
+            issue_comment_posted, comment_warn = post_issue_receipt_comment(
+                args.issue,
+                body_markdown=raw_body,
+                permalink=permalink,
+                parent_comment_id=args.issue_comment_parent,
+            )
+            if comment_warn:
+                warnings.append(comment_warn)
+        if should_clear_reactions:
+            reactions_cleared, clear_warns = clear_trigger_reactions(
+                slack_script,
+                channel=args.channel.strip(),
+                timestamps=reaction_targets,
+                emoji=clear_reaction_emoji,
+            )
+            warnings.extend(clear_warns)
 
     if isinstance(parsed_stdout, dict):
         warnings.extend(parsed_stdout.get("warnings") or [])
@@ -569,6 +677,7 @@ def main(argv=None):
             "permalink": permalink,
             "preview_digest": parsed_stdout.get("preview_digest") if args.dry_run else None,
             "issue_comment_posted": issue_comment_posted,
+            "reactions_cleared": reactions_cleared,
             "statistics": (summary or {}).get("statistics") or {},
             "warnings": warnings,
         }
@@ -579,6 +688,8 @@ def main(argv=None):
     out = {"status": "sent", "warnings": warnings}
     if issue_comment_posted is not None:
         out["issue_comment_posted"] = issue_comment_posted
+    if reactions_cleared is not None:
+        out["reactions_cleared"] = reactions_cleared
     print(json.dumps(out, ensure_ascii=False))
     return 0
 

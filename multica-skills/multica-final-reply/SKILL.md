@@ -13,7 +13,7 @@ description: 在 Multica 的 Slack Task Router 需要向原线程发送已获授
    - **语气与结构**：默认中文，像熟悉业务的同事在 Slack 说话。第一句直接给结论或结果，省掉客套、复述需求和“我来帮你”；简单事一两句说清，复杂事先结论后关键证据；短句/列表项末尾默认省略句号；不复述工具调用流水账；不重复 Footer 里的统计和 PR 链接；不固定追加“需要我继续吗”。
    - **Markdown 语法**：用 `**粗体**`、`[对象名](URL)`（不要裸贴 URL 或混入 `<URL|标题>`）、标准列表、反引号代码和 `:emoji:`。**不要手写 Block Kit JSON 或 fallback 文本**，脚本会自动编译、校验语法并保留 Slack 通知门禁。
    - **PR Review 任务**：先按需读 [PR Review 回执](references/pr-review-receipt.md)，只发简短回执（结论、各级问题数、review 链接）。
-2. **执行一键发送脚本**（脚本在发送前一刻自动并发采集 `run_context` 与新追问检查、组装 `markdown` block + `context` Footer + `fallback` 并以 `user` 身份直发原 thread，发完自动回写简短 Multica Issue 评论）：
+2. **执行一键发送脚本**（脚本在发送前一刻自动并发采集 `run_context` 与新追问检查、组装 `markdown` block + `context` Footer + `fallback` 并以 `user` 身份直发原 thread，发完自动并发回写简短 Multica Issue 评论并清除触发消息上的启动表情 `lark_onesecond`）：
 
 ```bash
 python3 <本 Skill 路径>/scripts/send_reply.py \
@@ -26,8 +26,8 @@ python3 <本 Skill 路径>/scripts/send_reply.py \
   --body-file <reply.md>
 ```
 
-- **发送前追问闸门**：传入 `--after-ts <eventPayload.messageTs>` 时，若原线程有更新的 `@` 追问，脚本会返回退出码 `3` 与 `pending_followups`（未发 Slack）；直接顺手补查并合并进 `reply.md` 后追加 `--ignore-followups` 重发即可，避免漏答和排队。
-- **自动回写 Multica 评论**：加 `--auto-issue-comment`（若由评论触发，同时传 `--issue-comment-parent <触发评论 UUID>`），发完 Slack 后脚本自动写入简短回执，无需再额外调 `multica issue comment add`；发送成功后立即结束。
+- **发送前追问闸门**：传入 `--after-ts <eventPayload.messageTs>` 时，若原线程有更新的 `@` 追问，脚本会返回退出码 `3` 与 `pending_followups`（未发 Slack，也不会提前清表情）；直接顺手补查并合并进 `reply.md` 后追加 `--ignore-followups`（并可附带 `--clear-reaction-ts <追问 ts>` 一并清理追问消息的启动表情）重发即可，避免漏答和排队。
+- **自动回写 Multica 评论与清启动表情**：加 `--auto-issue-comment`（若由评论触发，同时传 `--issue-comment-parent <触发评论 UUID>`）和 `--after-ts <eventPayload.messageTs>`，发完 Slack 后脚本自动并发写入简短回执并移除触发消息的 `lark_onesecond` 启动表情（需保留表情时传 `--keep-reaction`），无需再额外调 `multica issue comment add` 或手动删表情；发送成功后立即结束。
 - 本轮实际创建或推送了 PR 时追加 `--pr 'owner/repo#编号:分支名'`（可重复）；仅有分支无 PR 时追加 `--branch 'owner/repo:分支名'`（排除仅讨论或失败的 PR）。
 - 发送身份固定为 User；已获授权的原线程回复**直接发送，不要先跑 `--dry-run`**。
 - 发送成功后立即结束，不再追加或更新 Footer；若返回 `operation_status=unknown`，先回读原线程确认是否已发出，绝不自动重发。
