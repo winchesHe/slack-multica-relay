@@ -163,6 +163,92 @@ class SendReplyTests(unittest.TestCase):
         out = json.loads(stdout_buf.getvalue())
         self.assertEqual(out["operation_status"], "unknown")
 
+    def test_pre_send_watermark_gate_blocks_on_newer_mention_and_ignores_own_reply(self):
+        replies_payload = {
+            "messages": [
+                {"ts": "1796180661.366839", "text_raw": "<@U06GM8PAFEX> 问题 1", "author": {"display_name": "Rex"}},
+                {"ts": "1796180884.031669", "text_raw": "<@U06GM8PAFEX> 这里 retell 是怎么处理的", "author": {"display_name": "winches"}},
+                {"ts": "1796180900.000001", "text_raw": "老回复 win's bot", "author": {"display_name": "winches"}},
+            ]
+        }
+
+        def fake_check_runner(cmd, **kwargs):
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(replies_payload), stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_slack = Path(tmp) / "slack.py"
+            fake_slack.write_text("# mock", encoding="utf-8")
+            stdout_buf = io.StringIO()
+            send_called = []
+            orig_check = send_reply.check_pending_followups
+            with patch.object(send_reply, "collect_run_summary", return_value=(None, None)), \
+                    patch.object(send_reply, "check_pending_followups", side_effect=lambda *a, **kw: orig_check(*a, runner=fake_check_runner, **kw)), \
+                    patch.object(send_reply, "send_via_slack_cli", side_effect=lambda *a, **kw: send_called.append(1)), \
+                    patch("sys.stdout", stdout_buf):
+                code = send_reply.main([
+                    "--issue", "01a23048-1ba8-7864-8ce9-da3b0c1cfdb3",
+                    "--channel", "C0CGU0V4W72",
+                    "--thread-ts", "1796178557.565719",
+                    "--after-ts", "1796180661.366839",
+                    "--body", "仅回答问题 1",
+                    "--slack-script", str(fake_slack),
+                ])
+        self.assertEqual(code, 3)
+        self.assertEqual(send_called, [])
+        out = json.loads(stdout_buf.getvalue())
+        self.assertEqual(out["status"], "pending_followups")
+        self.assertEqual(len(out["pending_followups"]), 1)
+        self.assertEqual(out["pending_followups"][0]["ts"], "1796180884.031669")
+
+    def test_auto_issue_comment_posts_receipt_after_slack_send(self):
+        comment_calls = []
+
+        def fake_send_runner(cmd, **kwargs):
+            return subprocess.CompletedProcess(
+                cmd, 0,
+                stdout=json.dumps({
+                    "status": "sent",
+                    "operation_status": "succeeded",
+                    "channel": {"id": "C0CGU0V4W72"},
+                    "message": {"ts": "1796181235.166619"},
+                    "permalink": "https://moegoworkspace.slack.com/archives/C0CGU0V4W72/p1796181235166619",
+                    "warnings": [],
+                }),
+                stderr="",
+            )
+
+        def fake_comment_runner(cmd, **kwargs):
+            comment_calls.append((cmd, kwargs.get("input")))
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"id":"c1"}', stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_slack = Path(tmp) / "slack.py"
+            fake_slack.write_text("# mock", encoding="utf-8")
+            stdout_buf = io.StringIO()
+            orig_send = send_reply.send_via_slack_cli
+            orig_post = send_reply.post_issue_receipt_comment
+            with patch.object(send_reply, "collect_run_summary", return_value=(None, None)), \
+                    patch.object(send_reply, "send_via_slack_cli", side_effect=lambda *a, **kw: orig_send(*a, runner=fake_send_runner, **kw)), \
+                    patch.object(send_reply, "post_issue_receipt_comment", side_effect=lambda *a, **kw: orig_post(*a, runner=fake_comment_runner, **kw)), \
+                    patch("sys.stdout", stdout_buf):
+                code = send_reply.main([
+                    "--issue", "01a23048-1ba8-7864-8ce9-da3b0c1cfdb3",
+                    "--channel", "C0CGU0V4W72",
+                    "--thread-ts", "1796178557.565719",
+                    "--auto-issue-comment",
+                    "--issue-comment-parent", "01a234b9-435a-7f13-bd31-6aea5f800001",
+                    "--body", "Retell V1 直接告知已创建。",
+                    "--slack-script", str(fake_slack),
+                ])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(comment_calls), 1)
+        cmd, body_in = comment_calls[0]
+        self.assertIn("--parent", cmd)
+        self.assertIn("01a234b9-435a-7f13-bd31-6aea5f800001", cmd)
+        self.assertIn("https://moegoworkspace.slack.com/archives/C0CGU0V4W72/p1796181235166619", body_in)
+        out = json.loads(stdout_buf.getvalue())
+        self.assertTrue(out["issue_comment_posted"])
+
 
 if __name__ == "__main__":
     unittest.main()

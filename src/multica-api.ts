@@ -263,18 +263,37 @@ async function* issueCommentPages(
   }
   throw new Error("comment_lookup_limit");
 }
+export interface CreateCommentOptions {
+  steerTaskIds?: string[];
+}
 export async function createComment(
   config: ApiConfig,
   issueId: string,
   content: string,
   fetchImpl: typeof fetch = fetch,
+  options?: CreateCommentOptions,
 ): Promise<MulticaComment> {
-  const response = await api(
-    config,
-    `/api/issues/${encodeURIComponent(issueId)}/comments`,
-    { method: "POST", body: JSON.stringify({ content, type: "comment" }) },
-    fetchImpl,
-  );
+  const steerIds = (options?.steerTaskIds ?? []).filter((id) => typeof id === "string" && id.length > 0);
+  const post = (withSteer: boolean) =>
+    api(
+      config,
+      `/api/issues/${encodeURIComponent(issueId)}/comments`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          content,
+          type: "comment",
+          ...(withSteer && steerIds.length > 0 ? { steer_task_ids: steerIds } : {}),
+        }),
+      },
+      fetchImpl,
+    );
+
+  let response = await post(steerIds.length > 0);
+  // 若目标 Run 在并发间隙结束或服务端拒绝 steer，对确定性 400/422 降级为普通评论，不丢失追问。
+  if (steerIds.length > 0 && (response.status === 400 || response.status === 422)) {
+    response = await post(false);
+  }
   if (!response.ok) throw new ApiError(response.status);
   const body: unknown = await response.json();
   if (
@@ -292,6 +311,7 @@ export interface IssueRun {
   workspace_id: string;
   agent_id: string;
   status: string;
+  can_supplement?: boolean;
 }
 export function isActiveRun(run: IssueRun): boolean {
   return [

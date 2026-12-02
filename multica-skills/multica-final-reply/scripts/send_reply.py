@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """一键采集运行统计、组装 Slack Markdown Block + Footer + Fallback 并通过 slack Skill 发送。"""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -24,8 +25,11 @@ BOT_SIGNATURE_EMOJIS = (
     ":nyan_1::nyan_2::nyan_3::nyan_4:",
 )
 BOT_SIGNATURE_FALLBACK = "win's bot"
+DEFAULT_MENTION_USER_ID = "U06GM8PAFEX"
+_OWN_REPLY_MARKERS = ("win's bot", ":agent_multica_muted:", ":agent_mdi_robot_outline_muted:")
 _CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
 _TS_RE = re.compile(r"^\d+\.\d{1,6}$")
+_USER_ID_RE = re.compile(r"^[UW][A-Z0-9]+$")
 _PR_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*):(.+)$")
 _BRANCH_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+):(.+)$")
 _MRKDWN_LINK_RE = re.compile(r"<(https?://[^<>\s|]+)\|([^<>\n]+)>")
@@ -256,6 +260,112 @@ def collect_run_summary(issue, issue_identifier=None, workspace_slug=None, app_u
         return None, str(exc) if isinstance(exc, run_context.RunContextError) else "运行统计采集失败，已省略统计"
 
 
+def _thread_permalink(channel, thread_ts):
+    sec, _, frac = thread_ts.partition(".")
+    p_ts = f"p{sec}{frac.ljust(6, '0')[:6]}"
+    return f"https://slack.com/archives/{channel}/{p_ts}"
+
+
+def check_pending_followups(
+    slack_script,
+    *,
+    channel,
+    thread_ts,
+    after_ts,
+    mention_user_id,
+    runner=subprocess.run,
+):
+    """发送前检查原线程在 after_ts 之后是否有新的 @ 追问；检查失败时降级放行，不阻断回复。"""
+    try:
+        after_num = float(after_ts)
+    except (TypeError, ValueError):
+        return [], "after_ts 格式无效，已跳过追问检查"
+
+    cmd = [
+        sys.executable,
+        slack_script,
+        "replies",
+        "--as", "user",
+        "--url", _thread_permalink(channel, thread_ts),
+    ]
+    try:
+        proc = runner(cmd, capture_output=True, text=True, timeout=15)
+    except Exception:  # noqa: BLE001
+        return [], "发送前线程追问检查超时，已直接发送"
+
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return [], "发送前线程追问检查失败，已直接发送"
+
+    try:
+        payload = json.loads(proc.stdout)
+    except ValueError:
+        return [], "发送前线程追问检查响应非 JSON，已直接发送"
+
+    messages = payload.get("messages") if isinstance(payload, dict) else None
+    if not isinstance(messages, list):
+        return [], None
+
+    mention_token = f"<@{mention_user_id}>"
+    pending = []
+    for msg in messages:
+        if not isinstance(msg, dict):
+            continue
+        ts_str = str(msg.get("ts") or "")
+        try:
+            ts_num = float(ts_str)
+        except ValueError:
+            continue
+        if ts_num <= after_num:
+            continue
+        raw_text = str(msg.get("text_raw") or "")
+        rendered_text = str(msg.get("text_rendered") or raw_text)
+        if any(marker in raw_text or marker in rendered_text for marker in _OWN_REPLY_MARKERS):
+            continue
+        if mention_token not in raw_text:
+            continue
+        author_obj = msg.get("author") or {}
+        author_name = (
+            author_obj.get("display_name")
+            or author_obj.get("name")
+            or author_obj.get("id")
+            or "unknown"
+        )
+        snippet = " ".join(line.strip() for line in rendered_text.splitlines() if line.strip())[:300]
+        pending.append({"ts": ts_str, "author": author_name, "text": snippet})
+
+    return pending, None
+
+
+def post_issue_receipt_comment(
+    issue_id,
+    *,
+    body_markdown,
+    permalink=None,
+    parent_comment_id=None,
+    env=None,
+    runner=subprocess.run,
+):
+    """Slack 发送成功后确定性回写简短 Multica Issue 评论，省去额外 LLM 轮次。"""
+    env = env or os.environ
+    cli = env.get("MULTICA_CLI_PATH") or "multica"
+    excerpt = " ".join(line.strip() for line in body_markdown.splitlines() if line.strip())
+    if len(excerpt) > 220:
+        excerpt = excerpt[:219] + "…"
+    header = f"已回复原 Slack 线程：[查看 Slack 回复]({permalink})" if permalink else "已回复原 Slack 线程。"
+    content = f"{header}\n\n> {excerpt}\n"
+
+    cmd = [cli, "issue", "comment", "add", issue_id, "--content-stdin", "--output", "json"]
+    if parent_comment_id:
+        cmd.extend(["--parent", parent_comment_id])
+    try:
+        proc = runner(cmd, input=content, capture_output=True, text=True, timeout=15)
+    except Exception:  # noqa: BLE001
+        return False, "Multica Issue 回执评论写入超时（Slack 回复已发出）"
+    if proc.returncode != 0:
+        return False, "Multica Issue 回执评论写入失败（Slack 回复已发出）"
+    return True, None
+
+
 def send_via_slack_cli(
     slack_script,
     *,
@@ -320,6 +430,11 @@ def main(argv=None):
     parser.add_argument("--allow-usergroup-mention", action="store_true")
     parser.add_argument("--dry-run", action="store_true", help="仅预检不发送")
     parser.add_argument("--no-stats", action="store_true", help="跳过 run_context 采集")
+    parser.add_argument("--after-ts", default=None, help="本轮触发消息 ts；传入后发送前自动检查原线程是否有更新的 @ 追问")
+    parser.add_argument("--mention-user", default=None, help="追问检测匹配的目标 Slack User ID（默认 RELAY_OWNER_SLACK_USER_ID 或 U06GM8PAFEX）")
+    parser.add_argument("--ignore-followups", action="store_true", help="忽略发送前追问闸门（已合并追问后重发时使用）")
+    parser.add_argument("--auto-issue-comment", action="store_true", help="Slack 发送成功后自动回写简短 Multica Issue 评论")
+    parser.add_argument("--issue-comment-parent", default=None, help="可选：回写 Multica 评论的 --parent 评论 ID")
     args = parser.parse_args(argv)
 
     try:
@@ -327,6 +442,11 @@ def main(argv=None):
             raise SendReplyError(f"channel ID 格式无效：{args.channel}")
         if not _TS_RE.fullmatch(args.thread_ts.strip()):
             raise SendReplyError(f"thread_ts 格式无效：{args.thread_ts}")
+        if args.after_ts is not None and not _TS_RE.fullmatch(args.after_ts.strip()):
+            raise SendReplyError(f"after_ts 格式无效：{args.after_ts}")
+        mention_user_id = (args.mention_user or os.environ.get("RELAY_OWNER_SLACK_USER_ID") or DEFAULT_MENTION_USER_ID).strip()
+        if not _USER_ID_RE.fullmatch(mention_user_id):
+            raise SendReplyError(f"mention_user 格式无效：{mention_user_id}")
 
         if args.body_file is not None:
             body_path = Path(args.body_file).expanduser().resolve()
@@ -339,10 +459,51 @@ def main(argv=None):
         prs, branches = parse_pr_specs(args.pr, args.branch)
         slack_script = discover_slack_script(args.slack_script)
 
-        # 在发送前一刻并发采集统计，确保耗时与工具数贴近真实总值。
-        summary, stats_warning = (None, None) if args.no_stats else collect_run_summary(
-            args.issue, args.issue_identifier, args.workspace_slug, args.app_url
-        )
+        should_check_followups = bool(args.after_ts) and not args.ignore_followups and not args.dry_run
+        followup_warning = None
+        pending_followups = []
+
+        # 发送前并发执行统计采集与线程追问水位检查，零额外串行耗时。
+        if should_check_followups and not args.no_stats:
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                stats_fut = pool.submit(
+                    collect_run_summary,
+                    args.issue,
+                    args.issue_identifier,
+                    args.workspace_slug,
+                    args.app_url,
+                )
+                fu_fut = pool.submit(
+                    check_pending_followups,
+                    slack_script,
+                    channel=args.channel.strip(),
+                    thread_ts=args.thread_ts.strip(),
+                    after_ts=args.after_ts.strip(),
+                    mention_user_id=mention_user_id,
+                )
+                summary, stats_warning = stats_fut.result()
+                pending_followups, followup_warning = fu_fut.result()
+        else:
+            summary, stats_warning = (None, None) if args.no_stats else collect_run_summary(
+                args.issue, args.issue_identifier, args.workspace_slug, args.app_url
+            )
+            if should_check_followups:
+                pending_followups, followup_warning = check_pending_followups(
+                    slack_script,
+                    channel=args.channel.strip(),
+                    thread_ts=args.thread_ts.strip(),
+                    after_ts=args.after_ts.strip(),
+                    mention_user_id=mention_user_id,
+                )
+
+        if pending_followups:
+            print(json.dumps({
+                "status": "pending_followups",
+                "message": "原线程在当前触发消息之后有新的 @ 追问，请合并进回复后加 --ignore-followups 重发",
+                "pending_followups": pending_followups,
+            }, ensure_ascii=False))
+            return 3
+
         blocks, fallback = build_payload(raw_body, summary, prs, branches)
     except SendReplyError as exc:
         print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False))
@@ -363,6 +524,8 @@ def main(argv=None):
     warnings = []
     if stats_warning:
         warnings.append(stats_warning)
+    if followup_warning:
+        warnings.append(followup_warning)
 
     parsed_stdout = None
     try:
@@ -382,6 +545,19 @@ def main(argv=None):
         print(json.dumps(err_payload, ensure_ascii=False))
         return result.returncode
 
+    permalink = parsed_stdout.get("permalink") if isinstance(parsed_stdout, dict) else None
+    issue_comment_posted = None
+    if args.auto_issue_comment and not args.dry_run:
+        posted, comment_warn = post_issue_receipt_comment(
+            args.issue,
+            body_markdown=raw_body,
+            permalink=permalink,
+            parent_comment_id=args.issue_comment_parent,
+        )
+        issue_comment_posted = posted
+        if comment_warn:
+            warnings.append(comment_warn)
+
     if isinstance(parsed_stdout, dict):
         warnings.extend(parsed_stdout.get("warnings") or [])
         compact = {
@@ -390,8 +566,9 @@ def main(argv=None):
             "channel_id": (parsed_stdout.get("channel") or {}).get("id") or args.channel.strip(),
             "thread_ts": args.thread_ts.strip(),
             "ts": (parsed_stdout.get("message") or {}).get("ts"),
-            "permalink": parsed_stdout.get("permalink"),
+            "permalink": permalink,
             "preview_digest": parsed_stdout.get("preview_digest") if args.dry_run else None,
+            "issue_comment_posted": issue_comment_posted,
             "statistics": (summary or {}).get("statistics") or {},
             "warnings": warnings,
         }
@@ -399,7 +576,10 @@ def main(argv=None):
         print(json.dumps(compact, ensure_ascii=False))
         return 0
 
-    print(json.dumps({"status": "sent", "warnings": warnings}, ensure_ascii=False))
+    out = {"status": "sent", "warnings": warnings}
+    if issue_comment_posted is not None:
+        out["issue_comment_posted"] = issue_comment_posted
+    print(json.dumps(out, ensure_ascii=False))
     return 0
 
 

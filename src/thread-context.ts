@@ -2,9 +2,11 @@ import { Buffer } from "node:buffer";
 import type { SlackThreadEvent } from "./thread-router.js";
 
 const SLACK_REPLIES_URL = "https://slack.com/api/conversations.replies";
+const SLACK_USERS_INFO_URL = "https://slack.com/api/users.info";
 const PAGE_LIMIT = 200;
 const MAX_PAGES = 5;
 const MAX_MESSAGES = 12;
+const MAX_USER_LOOKUPS = 6;
 const MAX_MESSAGE_TEXT_BYTES = 900;
 // 预留给 Multica issue get JSON 外壳与事件 payload，确保整份 description 落入 ~7.5KB 内避免首轮截断。
 const MAX_TOTAL_BYTES = 4_200;
@@ -20,6 +22,7 @@ export interface SlackThreadContextFile {
 export interface SlackThreadContextMessage {
   ts: string;
   user?: string;
+  userName?: string;
   botId?: string;
   text: string;
   files?: SlackThreadContextFile[];
@@ -275,6 +278,25 @@ export async function fetchSlackThreadContext(
 
   messages.push(...recentReversed.reverse());
 
+  // 剩余超时预算充足时并发反查少量唯一用户显示名，省去 Agent 额外调 slack.py 解析人名。
+  const uniqueUsers = Array.from(
+    new Set(messages.map((m) => m.user).filter((u): u is string => typeof u === "string" && u.length > 0)),
+  ).slice(0, MAX_USER_LOOKUPS);
+  const lookupRemaining = deadline - Date.now();
+  if (uniqueUsers.length > 0 && lookupRemaining > 400) {
+    const userNames = await resolveUserDisplayNames(
+      token,
+      uniqueUsers,
+      Math.min(1200, Math.max(MIN_PAGE_TIMEOUT_MS, lookupRemaining)),
+      fetchImpl,
+    );
+    for (const msg of messages) {
+      if (msg.user && userNames.has(msg.user)) {
+        msg.userName = userNames.get(msg.user);
+      }
+    }
+  }
+
   return {
     status: "available",
     messages,
@@ -282,4 +304,50 @@ export async function fetchSlackThreadContext(
     truncated,
     reachedTail,
   };
+}
+
+async function resolveUserDisplayNames(
+  token: string,
+  userIds: string[],
+  timeoutMs: number,
+  fetchImpl: typeof fetch,
+): Promise<Map<string, string>> {
+  const names = new Map<string, string>();
+  const results = await Promise.allSettled(
+    userIds.map(async (userId) => {
+      const url = new URL(SLACK_USERS_INFO_URL);
+      url.search = new URLSearchParams({ user: userId }).toString();
+      const response = await fetchImpl(url.toString(), {
+        method: "GET",
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/json",
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+      if (!response.ok) return null;
+      const body = (await response.json()) as unknown;
+      if (!isObject(body) || body.ok !== true || !isObject(body.user)) return null;
+      const userObj = body.user;
+      const profile = isObject(userObj.profile) ? userObj.profile : undefined;
+      const candidates = [
+        profile?.display_name,
+        profile?.real_name,
+        userObj.real_name,
+        userObj.name,
+      ];
+      for (const candidate of candidates) {
+        if (typeof candidate === "string" && candidate.trim()) {
+          return [userId, candidate.trim()] as const;
+        }
+      }
+      return null;
+    }),
+  );
+  for (const res of results) {
+    if (res.status === "fulfilled" && res.value) {
+      names.set(res.value[0], res.value[1]);
+    }
+  }
+  return names;
 }

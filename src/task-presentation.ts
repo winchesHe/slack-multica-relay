@@ -107,7 +107,9 @@ function renderThreadContextSection(threadContext?: SlackThreadContext): string 
     return null;
   }
   const lines = threadContext.messages.map((msg) => {
-    const author = msg.user || msg.botId || "unknown";
+    const author = msg.userName
+      ? `${msg.userName} (${msg.user})`
+      : (msg.user || msg.botId || "unknown");
     const filesSuffix = msg.files?.length
       ? ` [附件: ${msg.files.map((f) => `${f.id}:${f.name || f.mime || "file"}`).join(", ")}]`
       : "";

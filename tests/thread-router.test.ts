@@ -442,3 +442,48 @@ describe("编辑补 @ 的消息去重边界", () => {
     expect(f.commentPosts).toBe(1);
   });
 });
+
+describe("同线程追问原生 steer 机制", () => {
+  it("存在 running 且 can_supplement=true 的活跃 Run 时携带 steer_task_ids，遇 422 降级为普通评论", async () => {
+    const f = fixture();
+    await routeSlackThreadEvent(root, f.config, f.fetcher);
+
+    const postedBodies: Record<string, unknown>[] = [];
+    let rejectFirstSteer = true;
+    const fetcher: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/task-runs")) {
+        return Response.json([
+          {
+            id: "run-active-1",
+            issue_id: f.issues[0]!.id,
+            workspace_id: "ws",
+            agent_id: "agent",
+            status: "running",
+            can_supplement: true,
+          },
+        ]);
+      }
+      if (url.includes("/comments") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+        postedBodies.push(body);
+        if (rejectFirstSteer && Array.isArray(body.steer_task_ids)) {
+          rejectFirstSteer = false;
+          return Response.json({ error: "run_completed" }, { status: 422 });
+        }
+      }
+      return f.fetcher(input, init);
+    };
+
+    // 第一次追问：命中 steer -> 422 降级普通评论
+    const fu1 = { ...root, messageTs: "105.000001", text: "<@U1> 追问 Retell" };
+    expect((await routeSlackThreadEvent(fu1, f.config, fetcher)).action).toBe("comment_persisted");
+    expect(postedBodies[0]?.steer_task_ids).toEqual(["run-active-1"]);
+    expect(postedBodies[1]?.steer_task_ids).toBeUndefined();
+
+    // 第二次追问：steer 直接成功
+    const fu2 = { ...root, messageTs: "106.000001", text: "<@U1> 再补一个问题" };
+    expect((await routeSlackThreadEvent(fu2, f.config, fetcher)).action).toBe("comment_persisted");
+    expect(postedBodies[2]?.steer_task_ids).toEqual(["run-active-1"]);
+  });
+});

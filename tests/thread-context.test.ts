@@ -133,9 +133,10 @@ describe("fetchSlackThreadContext", () => {
     });
 
     const ctx = await fetchSlackThreadContext("xoxp-test", baseEvent, fetchMock);
-    expect(calls.length).toBe(2);
-    expect(calls[0]).toContain("limit=200");
-    expect(calls[1]).toContain("cursor=cursor_page_2");
+    const replyCalls = calls.filter((u) => u.includes("conversations.replies"));
+    expect(replyCalls.length).toBe(2);
+    expect(replyCalls[0]).toContain("limit=200");
+    expect(replyCalls[1]).toContain("cursor=cursor_page_2");
     expect(ctx.status).toBe("available");
     if (ctx.status === "available") {
       expect(ctx.totalCount).toBe(93);
@@ -202,5 +203,47 @@ describe("fetchSlackThreadContext", () => {
       status: "unavailable",
       reason: "timeout",
     });
+  });
+
+  it("resolves Slack user display names and renders them in task description", async () => {
+    const fetchMock = vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("conversations.replies")) {
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            messages: [
+              { ts: baseEvent.threadTs, user: "U_REX", text: "AI-275 口径确认", reply_count: 1 },
+              { ts: "1796106205.000001", user: "U_WIN", text: "这里 retell 怎么处理的" },
+            ],
+            has_more: false,
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("users.info") && url.includes("user=U_REX")) {
+        return new Response(
+          JSON.stringify({ ok: true, user: { id: "U_REX", profile: { display_name: "Rex Zeng" } } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.includes("users.info") && url.includes("user=U_WIN")) {
+        return new Response(
+          JSON.stringify({ ok: true, user: { id: "U_WIN", real_name: "Winches He" } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: false }), { status: 200 });
+    });
+
+    const ctx = await fetchSlackThreadContext("xoxp-test", baseEvent, fetchMock);
+    expect(ctx.status).toBe("available");
+    if (ctx.status === "available") {
+      expect(ctx.messages[0]?.userName).toBe("Rex Zeng");
+      expect(ctx.messages[1]?.userName).toBe("Winches He");
+    }
+    const desc = formatTaskDescription(baseEvent, "<!-- relay-thread:s:h -->", false, undefined, ctx);
+    expect(desc).toContain("Rex Zeng (U_REX)");
+    expect(desc).toContain("Winches He (U_WIN)");
   });
 });

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import {
   ApiError,
+  assignee,
   threadScopeId,
   validateMappedIssue,
   createIssue,
@@ -8,6 +9,7 @@ import {
   createComment,
   findComment,
   getSlackReplyContext,
+  listIssueRuns,
   type ApiConfig,
   type SlackReplyContext,
 } from "./multica-api.js";
@@ -328,12 +330,33 @@ export async function routeSlackThreadEvent(
         JSON.stringify({ phase: "writing" }),
         STATE_TTL_SECONDS,
       );
+      let steerTaskIds: string[] = [];
+      const hasFiles = Array.isArray(event.files) && event.files.length > 0;
+      const target = assignee(config);
+      // 同线程追问无附件且目标为单个 Agent 时，尝试优先 steer 正在运行且允许插话的 Run，避免排队等待。
+      if (!hasFiles && target.type === "agent") {
+        try {
+          const runs = await listIssueRuns(config, state.issueId, fetchImpl);
+          steerTaskIds = runs
+            .filter(
+              (run) =>
+                run.status === "running" &&
+                run.can_supplement === true &&
+                run.agent_id === target.id,
+            )
+            .map((run) => run.id)
+            .slice(0, 1);
+        } catch {
+          steerTaskIds = [];
+        }
+      }
       try {
         await createComment(
           config,
           state.issueId,
           description,
           fetchImpl,
+          steerTaskIds.length > 0 ? { steerTaskIds } : undefined,
         );
       } catch (error) {
         // Do not clear ambiguous writes. Explicit rejections are retried by
