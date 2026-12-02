@@ -20,6 +20,7 @@
     "wrangler": "4.129.1"
   },
   "dependencies": {
-    "@upstash/qstash": "^2.11.3"
+    "@upstash/qstash": "^2.11.3",
+    "@vercel/functions": "^3.12.0"
   }
 }
