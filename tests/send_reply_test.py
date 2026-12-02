@@ -249,6 +249,219 @@ class SendReplyTests(unittest.TestCase):
         out = json.loads(stdout_buf.getvalue())
         self.assertTrue(out["issue_comment_posted"])
 
+    def test_auto_clears_after_ts_and_extra_reaction_ts_after_send(self):
+        clear_calls = []
+
+        def fake_send_runner(cmd, **kwargs):
+            return subprocess.CompletedProcess(
+                cmd, 0,
+                stdout=json.dumps({
+                    "status": "sent",
+                    "operation_status": "succeeded",
+                    "channel": {"id": "C0CGU0V4W72"},
+                    "message": {"ts": "1796181235.166619"},
+                    "permalink": "https://moegoworkspace.slack.com/archives/C0CGU0V4W72/p1796181235166619",
+                    "warnings": [],
+                }),
+                stderr="",
+            )
+
+        def fake_clear_runner(cmd, **kwargs):
+            clear_calls.append(cmd)
+            ts = cmd[cmd.index("--ts") + 1]
+            if ts == "1796180884.031669":
+                # 已被清理返回 no_reaction 也视为已清理，不报 warning
+                return subprocess.CompletedProcess(
+                    cmd, 1,
+                    stdout=json.dumps({"ok": False, "error": "no_reaction"}),
+                    stderr="",
+                )
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps({"result": "removed"}), stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_slack = Path(tmp) / "slack.py"
+            fake_slack.write_text("# mock", encoding="utf-8")
+            stdout_buf = io.StringIO()
+            orig_send = send_reply.send_via_slack_cli
+            orig_clear = send_reply.clear_trigger_reactions
+            with patch.object(send_reply, "collect_run_summary", return_value=(None, None)), \
+                    patch.object(send_reply, "send_via_slack_cli", side_effect=lambda *a, **kw: orig_send(*a, runner=fake_send_runner, **kw)), \
+                    patch.object(send_reply, "clear_trigger_reactions", side_effect=lambda *a, **kw: orig_clear(*a, runner=fake_clear_runner, **kw)), \
+                    patch("sys.stdout", stdout_buf):
+                code = send_reply.main([
+                    "--issue", "01a23048-1ba8-7864-8ce9-da3b0c1cfdb3",
+                    "--channel", "C0CGU0V4W72",
+                    "--thread-ts", "1796178557.565719",
+                    "--after-ts", "1796180661.366839",
+                    "--ignore-followups",
+                    "--clear-reaction-ts", "1796180884.031669",
+                    "--clear-reaction-ts", "1796180661.366839",
+                    "--body", "已合并回复。",
+                    "--slack-script", str(fake_slack),
+                ])
+        self.assertEqual(code, 0)
+        self.assertEqual(len(clear_calls), 2)
+        cleared_ts_arg = [cmd[cmd.index("--ts") + 1] for cmd in clear_calls]
+        self.assertEqual(cleared_ts_arg, ["1796180661.366839", "1796180884.031669"])
+        for cmd in clear_calls:
+            self.assertIn("react", cmd)
+            self.assertIn("--remove", cmd)
+            self.assertEqual(cmd[cmd.index("--emoji") + 1], "lark_onesecond")
+            self.assertEqual(cmd[cmd.index("--as") + 1], "user")
+        out = json.loads(stdout_buf.getvalue())
+        self.assertEqual(out["reactions_cleared"], ["1796180661.366839", "1796180884.031669"])
+        self.assertEqual(out["warnings"], [])
+
+    def test_clear_reaction_failure_warns_without_failing_sent_reply_and_respects_keep_or_dry_run(self):
+        def fake_send_runner(cmd, **kwargs):
+            return subprocess.CompletedProcess(
+                cmd, 0,
+                stdout=json.dumps({
+                    "status": "sent",
+                    "operation_status": "succeeded",
+                    "channel": {"id": "C0CGU0V4W72"},
+                    "message": {"ts": "1796181235.166619"},
+                    "permalink": "https://moegoworkspace.slack.com/archives/C0CGU0V4W72/p1796181235166619",
+                    "warnings": [],
+                }),
+                stderr="",
+            )
+
+        def failing_clear_runner(cmd, **kwargs):
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="network error")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_slack = Path(tmp) / "slack.py"
+            fake_slack.write_text("# mock", encoding="utf-8")
+            orig_send = send_reply.send_via_slack_cli
+            orig_clear = send_reply.clear_trigger_reactions
+
+            # 1) 清理 API 失败时仍返回 0，并记录 warning
+            stdout_buf = io.StringIO()
+            with patch.object(send_reply, "collect_run_summary", return_value=(None, None)), \
+                    patch.object(send_reply, "send_via_slack_cli", side_effect=lambda *a, **kw: orig_send(*a, runner=fake_send_runner, **kw)), \
+                    patch.object(send_reply, "clear_trigger_reactions", side_effect=lambda *a, **kw: orig_clear(*a, runner=failing_clear_runner, **kw)), \
+                    patch("sys.stdout", stdout_buf):
+                code = send_reply.main([
+                    "--issue", "01a23048-1ba8-7864-8ce9-da3b0c1cfdb3",
+                    "--channel", "C0CGU0V4W72",
+                    "--thread-ts", "1796178557.565719",
+                    "--after-ts", "1796180661.366839",
+                    "--ignore-followups",
+                    "--body", "已回复。",
+                    "--slack-script", str(fake_slack),
+                ])
+            self.assertEqual(code, 0)
+            out = json.loads(stdout_buf.getvalue())
+            self.assertEqual(out["reactions_cleared"], [])
+            self.assertTrue(any("清理启动表情 :lark_onesecond: 失败" in w for w in out["warnings"]))
+
+            # 2) --keep-reaction 和 --dry-run 都不调用清理
+            for extra_flag in ("--keep-reaction", "--dry-run"):
+                clear_called = []
+                stdout_buf = io.StringIO()
+                with patch.object(send_reply, "collect_run_summary", return_value=(None, None)), \
+                        patch.object(send_reply, "send_via_slack_cli", side_effect=lambda *a, **kw: orig_send(*a, runner=fake_send_runner, **kw)), \
+                        patch.object(send_reply, "clear_trigger_reactions", side_effect=lambda *a, **kw: clear_called.append(1)), \
+                        patch("sys.stdout", stdout_buf):
+                    code = send_reply.main([
+                        "--issue", "01a23048-1ba8-7864-8ce9-da3b0c1cfdb3",
+                        "--channel", "C0CGU0V4W72",
+                        "--thread-ts", "1796178557.565719",
+                        "--after-ts", "1796180661.366839",
+                        "--ignore-followups",
+                        extra_flag,
+                        "--body", "已回复。",
+                        "--slack-script", str(fake_slack),
+                    ])
+                self.assertEqual(code, 0)
+                self.assertEqual(clear_called, [])
+
+    def test_auto_issue_comment_and_reaction_clear_run_together_and_skip_on_send_failure(self):
+        comment_calls = []
+        clear_calls = []
+
+        def fake_send_runner(cmd, **kwargs):
+            return subprocess.CompletedProcess(
+                cmd, 0,
+                stdout=json.dumps({
+                    "status": "sent",
+                    "operation_status": "succeeded",
+                    "channel": {"id": "C0CGU0V4W72"},
+                    "message": {"ts": "1796181235.166619"},
+                    "permalink": "https://moegoworkspace.slack.com/archives/C0CGU0V4W72/p1796181235166619",
+                    "warnings": [],
+                }),
+                stderr="",
+            )
+
+        def fake_fail_send_runner(cmd, **kwargs):
+            return subprocess.CompletedProcess(
+                cmd, 1, stdout=json.dumps({"status": "failed", "error": "channel_not_found"}), stderr=""
+            )
+
+        def fake_comment_runner(cmd, **kwargs):
+            comment_calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"id":"c1"}', stderr="")
+
+        def fake_clear_runner(cmd, **kwargs):
+            clear_calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout='{"result":"removed"}', stderr="")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_slack = Path(tmp) / "slack.py"
+            fake_slack.write_text("# mock", encoding="utf-8")
+            orig_send = send_reply.send_via_slack_cli
+            orig_post = send_reply.post_issue_receipt_comment
+            orig_clear = send_reply.clear_trigger_reactions
+
+            # 成功发送：并发执行回执评论和清表情
+            stdout_buf = io.StringIO()
+            with patch.object(send_reply, "collect_run_summary", return_value=(None, None)), \
+                    patch.object(send_reply, "send_via_slack_cli", side_effect=lambda *a, **kw: orig_send(*a, runner=fake_send_runner, **kw)), \
+                    patch.object(send_reply, "post_issue_receipt_comment", side_effect=lambda *a, **kw: orig_post(*a, runner=fake_comment_runner, **kw)), \
+                    patch.object(send_reply, "clear_trigger_reactions", side_effect=lambda *a, **kw: orig_clear(*a, runner=fake_clear_runner, **kw)), \
+                    patch("sys.stdout", stdout_buf):
+                code = send_reply.main([
+                    "--issue", "01a23048-1ba8-7864-8ce9-da3b0c1cfdb3",
+                    "--channel", "C0CGU0V4W72",
+                    "--thread-ts", "1796178557.565719",
+                    "--after-ts", "1796180661.366839",
+                    "--ignore-followups",
+                    "--auto-issue-comment",
+                    "--body", "测试并发收尾。",
+                    "--slack-script", str(fake_slack),
+                ])
+            self.assertEqual(code, 0)
+            self.assertEqual(len(comment_calls), 1)
+            self.assertEqual(len(clear_calls), 1)
+            out = json.loads(stdout_buf.getvalue())
+            self.assertTrue(out["issue_comment_posted"])
+            self.assertEqual(out["reactions_cleared"], ["1796180661.366839"])
+
+            # 发送失败：既不写评论也不清表情
+            comment_calls.clear()
+            clear_calls.clear()
+            stdout_buf = io.StringIO()
+            with patch.object(send_reply, "collect_run_summary", return_value=(None, None)), \
+                    patch.object(send_reply, "send_via_slack_cli", side_effect=lambda *a, **kw: orig_send(*a, runner=fake_fail_send_runner, **kw)), \
+                    patch.object(send_reply, "post_issue_receipt_comment", side_effect=lambda *a, **kw: orig_post(*a, runner=fake_comment_runner, **kw)), \
+                    patch.object(send_reply, "clear_trigger_reactions", side_effect=lambda *a, **kw: orig_clear(*a, runner=fake_clear_runner, **kw)), \
+                    patch("sys.stdout", stdout_buf):
+                code = send_reply.main([
+                    "--issue", "01a23048-1ba8-7864-8ce9-da3b0c1cfdb3",
+                    "--channel", "C0CGU0V4W72",
+                    "--thread-ts", "1796178557.565719",
+                    "--after-ts", "1796180661.366839",
+                    "--ignore-followups",
+                    "--auto-issue-comment",
+                    "--body", "测试失败不清理。",
+                    "--slack-script", str(fake_slack),
+                ])
+            self.assertEqual(code, 1)
+            self.assertEqual(comment_calls, [])
+            self.assertEqual(clear_calls, [])
+
 
 if __name__ == "__main__":
     unittest.main()
