@@ -25,7 +25,7 @@ export const QUEUE_PUBLISH_BUDGET_MS = 2000;
 export function json(value: unknown, status = 200): Response {
   return Response.json(value, { status });
 }
-async function readBody(request: Request): Promise<string> {
+export async function readBody(request: Request): Promise<string> {
   if (!request.body) return "";
   const reader = request.body.getReader();
   const parts: Uint8Array[] = [];
