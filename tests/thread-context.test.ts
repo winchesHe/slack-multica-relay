@@ -246,4 +246,55 @@ describe("fetchSlackThreadContext", () => {
     expect(desc).toContain("Rex Zeng (U_REX)");
     expect(desc).toContain("Winches He (U_WIN)");
   });
+
+  it("prefers richer blocks content and mentions over fallback text in thread context", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          messages: [
+            {
+              ts: baseEvent.threadTs,
+              user: "U_BOT",
+              text: "修复旧版排期重叠拆卡问题",
+              blocks: [
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: "<@U2> 修复旧版排期重叠拆卡问题（<https://example.com/927|PR#927>）",
+                  },
+                },
+              ],
+              reply_count: 1,
+            },
+            {
+              ts: "1796106205.000001",
+              user: "U_BOT",
+              text: "背景与验证摘要。",
+              blocks: [
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: "*背景与根因*\n" + "这里是完整正文细节，包含复现路径与修复范围说明。".repeat(3),
+                  },
+                },
+              ],
+            },
+          ],
+          has_more: false,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const ctx = await fetchSlackThreadContext("xoxp-test", baseEvent, fetchMock);
+    expect(ctx.status).toBe("available");
+    if (ctx.status === "available") {
+      expect(ctx.messages[0]?.text).toContain("<@U2>");
+      expect(ctx.messages[1]?.text).toContain("背景与根因");
+      expect(ctx.messages[1]?.text).toContain("复现路径");
+    }
+  });
 });

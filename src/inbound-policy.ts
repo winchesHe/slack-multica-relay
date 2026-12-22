@@ -73,11 +73,141 @@ export function isRelayDeliveryMessage(raw: Record<string, unknown>): boolean {
   );
 }
 
-/** 提取 Slack 转发消息与附件卡片中的补充正文，补齐 event.text 未包含的引用内容。 */
+const CODE_FENCE_RE = /```[\s\S]*?```/gu;
+const INLINE_CODE_RE = /`[^`\n]+`/gu;
+const USER_MENTION_RE = /<@([A-Z0-9]+)(?:\|[^>]+)?>/gu;
+const SUBTEAM_MENTION_RE = /<!subteam\^([A-Z0-9]+)(?:\|[^>]+)?>/gu;
+
+function collectMentionTokens(text: string): Set<string> {
+  const cleaned = text.replace(CODE_FENCE_RE, "").replace(INLINE_CODE_RE, "");
+  const tokens = new Set<string>();
+  for (const m of cleaned.matchAll(USER_MENTION_RE)) tokens.add(`u:${m[1]}`);
+  for (const m of cleaned.matchAll(SUBTEAM_MENTION_RE)) tokens.add(`s:${m[1]}`);
+  return tokens;
+}
+
+export function hasExtraBlockMentions(baseText: string, blockText: string): boolean {
+  if (!blockText) return false;
+  const baseMentions = collectMentionTokens(baseText);
+  for (const token of collectMentionTokens(blockText)) {
+    if (!baseMentions.has(token)) return true;
+  }
+  return false;
+}
+
+function renderRichTextInline(el: unknown, includeCode: boolean): string {
+  if (!isRecord(el)) return "";
+  const type = el.type;
+  if (type === "text") {
+    const style = isRecord(el.style) ? el.style : undefined;
+    if (!includeCode && style?.code === true) return "";
+    return typeof el.text === "string" ? el.text : "";
+  }
+  if (type === "user" && typeof el.user_id === "string" && el.user_id) {
+    return `<@${el.user_id}>`;
+  }
+  if (type === "usergroup" && typeof el.usergroup_id === "string" && el.usergroup_id) {
+    return `<!subteam^${el.usergroup_id}>`;
+  }
+  if (type === "channel" && typeof el.channel_id === "string" && el.channel_id) {
+    return `<#${el.channel_id}>`;
+  }
+  if (type === "broadcast" && typeof el.range === "string" && el.range) {
+    return `<!${el.range}>`;
+  }
+  if (type === "link" && typeof el.url === "string" && el.url) {
+    return typeof el.text === "string" && el.text && el.text !== el.url
+      ? `<${el.url}|${el.text}>`
+      : `<${el.url}>`;
+  }
+  if (type === "message_mention") {
+    return typeof el.url === "string" && el.url
+      ? el.url
+      : typeof el.text === "string"
+        ? el.text
+        : "";
+  }
+  if (type === "emoji" && typeof el.name === "string" && el.name) {
+    return `:${el.name}:`;
+  }
+  return "";
+}
+
+function renderRichTextNode(node: unknown, includeCode: boolean): string {
+  if (!isRecord(node)) return "";
+  const type = node.type;
+  const elements = Array.isArray(node.elements) ? node.elements : [];
+  if (type === "rich_text_preformatted") {
+    if (!includeCode) return "";
+    const body = elements.map((el) => renderRichTextInline(el, true)).join("");
+    return body ? `\`\`\`\n${body}\n\`\`\`` : "";
+  }
+  if (type === "rich_text_section" || type === "rich_text_quote") {
+    const body = elements.map((el) => renderRichTextInline(el, includeCode)).join("");
+    return type === "rich_text_quote" && body
+      ? body.split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n")
+      : body;
+  }
+  if (type === "rich_text_list") {
+    const ordered = node.style === "ordered";
+    return elements
+      .map((child, idx) => {
+        const line = renderRichTextNode(child, includeCode);
+        if (!line) return "";
+        return `${ordered ? `${idx + 1}.` : "-"} ${line}`;
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  return "";
+}
+
+/** 从 Slack 正文块（section/markdown/rich_text）提取文本，跳过 context 页脚避免误触发。 */
+export function extractBlocksText(
+  raw: Record<string, unknown>,
+  options: { includeCode?: boolean } = {},
+): string {
+  const blocks = raw.blocks;
+  if (!Array.isArray(blocks)) return "";
+  const includeCode = options.includeCode === true;
+  const parts: string[] = [];
+  for (const block of blocks) {
+    if (!isRecord(block)) continue;
+    if (block.type === "section") {
+      if (isRecord(block.text) && typeof block.text.text === "string" && block.text.text.trim()) {
+        parts.push(block.text.text.trim());
+      }
+      if (Array.isArray(block.fields)) {
+        for (const field of block.fields) {
+          if (isRecord(field) && typeof field.text === "string" && field.text.trim()) {
+            parts.push(field.text.trim());
+          }
+        }
+      }
+    } else if (block.type === "markdown" && typeof block.text === "string" && block.text.trim()) {
+      parts.push(block.text.trim());
+    } else if (block.type === "rich_text" && Array.isArray(block.elements)) {
+      const rendered = block.elements
+        .map((el) => renderRichTextNode(el, includeCode))
+        .filter(Boolean)
+        .join("\n")
+        .trim();
+      if (rendered) parts.push(rendered);
+    }
+  }
+  return parts.join("\n\n").trim();
+}
+
+/** 提取 Slack blocks（仅在顶层 text 为空或缺少 mention 时替换）及转发/附件卡片中的补充正文。 */
 export function extractSupplementalText(
   raw: Record<string, unknown>,
   baseText: string,
 ): string {
+  const blockText = extractBlocksText(raw, { includeCode: false });
+  const effectiveBase =
+    blockText && (!baseText.trim() || hasExtraBlockMentions(baseText, blockText))
+      ? blockText
+      : baseText;
   const extras: string[] = [];
   if (Array.isArray(raw.attachments)) {
     for (const item of raw.attachments) {
@@ -89,7 +219,7 @@ export function extractSupplementalText(
       const body =
         typeof item.text === "string" && item.text.trim()
           ? item.text.trim()
-          : (item.is_share === true || !baseText.trim()) &&
+          : (item.is_share === true || !effectiveBase.trim()) &&
               typeof item.fallback === "string" &&
               item.fallback.trim()
             ? item.fallback.trim()
@@ -98,7 +228,7 @@ export function extractSupplementalText(
         pieces.push(body);
       }
       const shared = pieces.join("\n").trim();
-      if (!shared || baseText.includes(shared)) continue;
+      if (!shared || effectiveBase.includes(shared)) continue;
       const quoted = shared
         .slice(0, 4096)
         .split("\n")
@@ -108,7 +238,7 @@ export function extractSupplementalText(
       if (extras.length >= 3) break;
     }
   }
-  return extras.length ? `${baseText}\n${extras.join("\n")}`.trim() : baseText;
+  return extras.length ? `${effectiveBase}\n${extras.join("\n")}`.trim() : effectiveBase;
 }
 
 /** 统一规范化 Slack 入站事件：过滤自发消息、支持普通/app_mention/编辑补 @ 唤醒与附件正文提取。 */
@@ -137,7 +267,7 @@ export function normalizeInboundSlackEvent(
       !isRecord(updated.edited) ||
       typeof rawEvent.channel !== "string" ||
       typeof updated.ts !== "string" ||
-      typeof updated.text !== "string"
+      (typeof updated.text !== "string" && !Array.isArray(updated.blocks))
     ) {
       return { status: "ignored" };
     }
@@ -181,7 +311,7 @@ export function normalizeInboundSlackEvent(
 
   const text = extractSupplementalText(
     effectiveEvent,
-    effectiveEvent.text as string,
+    typeof effectiveEvent.text === "string" ? effectiveEvent.text : "",
   );
   const mention = findTargetMention(
     text,

@@ -36,7 +36,7 @@ export function isSupportedMessage(event: SlackMessageEvent): boolean {
   return (event.type === 'message' || event.type === 'app_mention')
     && typeof event.channel === 'string'
     && typeof event.ts === 'string'
-    && typeof event.text === 'string'
+    && (typeof event.text === 'string' || Array.isArray(event.blocks))
     && CONVERSATIONAL_SUBTYPES.has(subtype);
 }
 
