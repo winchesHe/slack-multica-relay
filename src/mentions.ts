@@ -64,8 +64,9 @@ export function isCancelCommand(
   targetUserIds: ReadonlySet<string>,
   targetSubteamIds: ReadonlySet<string>,
   cancelKeywords: ReadonlySet<string>,
+  alreadyAddressed = false,
 ): boolean {
-  if (!findTargetMention(text, targetUserIds, targetSubteamIds)) return false;
+  if (!alreadyAddressed && !findTargetMention(text, targetUserIds, targetSubteamIds)) return false;
   const command = text
     .replace(USER_MENTION, (mention, id: string) => targetUserIds.has(id) ? '' : mention)
     .replace(SUBTEAM_MENTION, (mention, id: string) => targetSubteamIds.has(id) ? '' : mention)

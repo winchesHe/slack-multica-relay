@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { extractBlocksText, hasExtraBlockMentions } from "./inbound-policy.js";
+import { resolveMessageText } from "./inbound-policy.js";
 import type { SlackThreadEvent } from "./thread-router.js";
 
 const SLACK_REPLIES_URL = "https://slack.com/api/conversations.replies";
@@ -70,15 +70,7 @@ function normalizeMessage(
 ): { msg: SlackThreadContextMessage; clipped: boolean } | null {
   if (!isObject(raw) || typeof raw.ts !== "string" || !raw.ts) return null;
   const baseText = typeof raw.text === "string" ? raw.text : "";
-  const blockText = extractBlocksText(raw, { includeCode: true });
-  const blockNoCode = blockText ? extractBlocksText(raw, { includeCode: false }) : "";
-  const rawText =
-    blockText &&
-    (!baseText.trim() ||
-      hasExtraBlockMentions(baseText, blockNoCode) ||
-      blockText.length > baseText.length + 32)
-      ? blockText
-      : baseText;
+  const rawText = resolveMessageText(raw, baseText);
   const { value: text, clipped } = clipUtf8(rawText, maxTextBytes);
   const msg: SlackThreadContextMessage = { ts: raw.ts, text };
   if (typeof raw.user === "string" && raw.user) msg.user = raw.user;

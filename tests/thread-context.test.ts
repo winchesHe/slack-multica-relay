@@ -247,7 +247,7 @@ describe("fetchSlackThreadContext", () => {
     expect(desc).toContain("Winches He (U_WIN)");
   });
 
-  it("prefers richer blocks content and mentions over fallback text in thread context", async () => {
+  it("prefers blocks content even when slightly longer and merges text on unknown blocks", async () => {
     const fetchMock = vi.fn(async () =>
       new Response(
         JSON.stringify({
@@ -256,13 +256,13 @@ describe("fetchSlackThreadContext", () => {
             {
               ts: baseEvent.threadTs,
               user: "U_BOT",
-              text: "修复旧版排期重叠拆卡问题",
+              text: "PR 927 摘要",
               blocks: [
                 {
                   type: "section",
                   text: {
                     type: "mrkdwn",
-                    text: "<@U2> 修复旧版排期重叠拆卡问题（<https://example.com/927|PR#927>）",
+                    text: "PR 927 摘要，P1 未修，禁止合并",
                   },
                 },
               ],
@@ -271,15 +271,16 @@ describe("fetchSlackThreadContext", () => {
             {
               ts: "1796106205.000001",
               user: "U_BOT",
-              text: "背景与验证摘要。",
+              text: "摘要",
               blocks: [
                 {
                   type: "section",
                   text: {
                     type: "mrkdwn",
-                    text: "*背景与根因*\n" + "这里是完整正文细节，包含复现路径与修复范围说明。".repeat(3),
+                    text: "<@U2> 请处理",
                   },
                 },
+                { type: "future_widget" },
               ],
             },
           ],
@@ -292,9 +293,8 @@ describe("fetchSlackThreadContext", () => {
     const ctx = await fetchSlackThreadContext("xoxp-test", baseEvent, fetchMock);
     expect(ctx.status).toBe("available");
     if (ctx.status === "available") {
-      expect(ctx.messages[0]?.text).toContain("<@U2>");
-      expect(ctx.messages[1]?.text).toContain("背景与根因");
-      expect(ctx.messages[1]?.text).toContain("复现路径");
+      expect(ctx.messages[0]?.text).toBe("PR 927 摘要，P1 未修，禁止合并");
+      expect(ctx.messages[1]?.text).toBe("<@U2> 请处理\n摘要");
     }
   });
 });
