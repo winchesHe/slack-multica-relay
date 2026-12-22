@@ -130,6 +130,293 @@ describe("extractSupplementalText", () => {
       extractSupplementalText({ attachments: [{ fallback: "卡片回退 <@U1>" }] }, ""),
     ).toBe("> 卡片回退 <@U1>");
   });
+
+  it("顶层 text 缺少 blocks 中的 mention 时采用 blocks 正文", () => {
+    const result = normalizeInboundSlackEvent(
+      {
+        type: "message",
+        channel: "C1",
+        ts: "1797912332.365989",
+        user: "U2",
+        bot_id: "B0BCMQ07ZFZ",
+        text: "修复旧版排期重叠拆卡问题：https://github.com/org/repo/pull/927",
+        blocks: [
+          {
+            type: "section",
+            text: {
+              type: "mrkdwn",
+              text: "<!subteam^S1> <@U1> 修复旧版排期重叠拆卡问题：<https://github.com/org/repo/pull/927|repo#927>",
+            },
+          },
+        ],
+      },
+      config,
+    );
+    expect(result).toEqual({
+      status: "matched",
+      mention: { type: "user", id: "U1" },
+      event: {
+        channel: "C1",
+        ts: "1797912332.365989",
+        thread_ts: "1797912332.365989",
+        user: "U2",
+        text: "<!subteam^S1> <@U1> 修复旧版排期重叠拆卡问题：<https://github.com/org/repo/pull/927|repo#927>",
+      },
+    });
+  });
+
+  it("忽略 blocks 代码块/行内代码及 context 页脚中的 mention，且支持无 text 字段的 rich_text 事件", () => {
+    expect(
+      normalizeInboundSlackEvent(
+        {
+          type: "message",
+          channel: "C1",
+          ts: "100.000002",
+          user: "U2",
+          text: "说明问题",
+          blocks: [
+            {
+              type: "section",
+              text: { type: "mrkdwn", text: "日志里写着 `<@U1>`\n```\n<@U1>\n```" },
+            },
+            {
+              type: "rich_text",
+              elements: [
+                {
+                  type: "rich_text_preformatted",
+                  elements: [{ type: "user", user_id: "U1" }],
+                },
+                {
+                  type: "rich_text_section",
+                  elements: [{ type: "text", text: "<@U1>", style: { code: true } }],
+                },
+              ],
+            },
+            {
+              type: "context",
+              elements: [{ type: "mrkdwn", text: "cc <@U1>" }],
+            },
+          ],
+        },
+        config,
+      ),
+    ).toEqual({ status: "ignored", reason: "not_addressed" });
+
+    expect(
+      normalizeInboundSlackEvent(
+        {
+          type: "message",
+          channel: "C1",
+          ts: "100.000003",
+          user: "U2",
+          blocks: [
+            {
+              type: "rich_text",
+              elements: [
+                {
+                  type: "rich_text_section",
+                  elements: [
+                    { type: "user", user_id: "U1" },
+                    { type: "text", text: " 看下这个" },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        config,
+      ),
+    ).toEqual({
+      status: "matched",
+      mention: { type: "user", id: "U1" },
+      event: {
+        channel: "C1",
+        ts: "100.000003",
+        thread_ts: "100.000003",
+        user: "U2",
+        text: "<@U1> 看下这个",
+      },
+    });
+  });
+
+  it("rich_text 仅含 blocks mention 时触发且保留行内代码与 preformatted", () => {
+    const result = normalizeInboundSlackEvent(
+      {
+        type: "message",
+        channel: "C1",
+        ts: "100.000010",
+        user: "U2",
+        text: "摘要",
+        blocks: [
+          {
+            type: "rich_text",
+            elements: [
+              {
+                type: "rich_text_section",
+                elements: [
+                  { type: "user", user_id: "U1" },
+                  { type: "text", text: " 跑一下 " },
+                  { type: "text", text: "pnpm test", style: { code: true } },
+                ],
+              },
+              {
+                type: "rich_text_preformatted",
+                elements: [{ type: "text", text: "echo ok" }],
+              },
+            ],
+          },
+        ],
+      },
+      config,
+    );
+    expect(result).toEqual({
+      status: "matched",
+      mention: { type: "user", id: "U1" },
+      event: {
+        channel: "C1",
+        ts: "100.000010",
+        thread_ts: "100.000010",
+        user: "U2",
+        text: "<@U1> 跑一下 `pnpm test`\n```\necho ok\n```",
+      },
+    });
+  });
+
+  it("目标只在顶层 text 且 blocks 只 @ 其他人时仍判定 matched 并保留 blocks 正文", () => {
+    expect(
+      normalizeInboundSlackEvent(
+        {
+          type: "message",
+          channel: "C1",
+          ts: "100.000011",
+          user: "U2",
+          text: "<@U1> 请看",
+          blocks: [
+            {
+              type: "section",
+              text: { type: "mrkdwn", text: "<@U9> 请看" },
+            },
+          ],
+        },
+        config,
+      ),
+    ).toEqual({
+      status: "matched",
+      mention: { type: "user", id: "U1" },
+      event: {
+        channel: "C1",
+        ts: "100.000011",
+        thread_ts: "100.000011",
+        user: "U2",
+        text: "<@U9> 请看",
+      },
+    });
+  });
+
+  it("blocks 中 @ 其他人且代码内出现目标 ID 时不误触发", () => {
+    expect(
+      normalizeInboundSlackEvent(
+        {
+          type: "message",
+          channel: "C1",
+          ts: "100.000012",
+          user: "U2",
+          text: "摘要",
+          blocks: [
+            {
+              type: "section",
+              text: { type: "mrkdwn", text: "<@U9> 排查 `<@U1>` 未触发" },
+            },
+          ],
+        },
+        config,
+      ),
+    ).toEqual({ status: "ignored", reason: "not_addressed" });
+
+    expect(
+      normalizeInboundSlackEvent(
+        {
+          type: "message",
+          channel: "C1",
+          ts: "100.000013",
+          user: "U2",
+          text: "摘要",
+          blocks: [
+            {
+              type: "markdown",
+              text: "示例 `<@U1>`\n```\n<@U1>\n```",
+            },
+          ],
+        },
+        config,
+      ),
+    ).toEqual({ status: "ignored", reason: "not_addressed" });
+  });
+
+  it("blocks 含未知块时保留已解析部分并补上顶层 text，避免重复", () => {
+    expect(
+      normalizeInboundSlackEvent(
+        {
+          type: "message",
+          channel: "C1",
+          ts: "100.000014",
+          user: "U2",
+          text: "摘要",
+          blocks: [
+            { type: "section", text: { type: "mrkdwn", text: "<@U1> 请处理" } },
+            { type: "future_widget" },
+          ],
+        },
+        config,
+      ),
+    ).toEqual({
+      status: "matched",
+      mention: { type: "user", id: "U1" },
+      event: {
+        channel: "C1",
+        ts: "100.000014",
+        thread_ts: "100.000014",
+        user: "U2",
+        text: "<@U1> 请处理\n摘要",
+      },
+    });
+  });
+
+  it("编辑前仅 blocks 含目标 @ 时不因二次编辑重复唤醒", () => {
+    expect(
+      normalizeInboundSlackEvent(
+        {
+          type: "message",
+          subtype: "message_changed",
+          channel: "C1",
+          previous_message: {
+            ts: "100.000001",
+            user: "U2",
+            text: "摘要",
+            blocks: [
+              {
+                type: "section",
+                text: { type: "mrkdwn", text: "<@U1> 摘要" },
+              },
+            ],
+          },
+          message: {
+            ts: "100.000001",
+            user: "U2",
+            text: "摘要已更新",
+            blocks: [
+              {
+                type: "section",
+                text: { type: "mrkdwn", text: "<@U1> 摘要已更新" },
+              },
+            ],
+            edited: { user: "U2", ts: "100.000009" },
+          },
+        },
+        config,
+      ),
+    ).toEqual({ status: "ignored" });
+  });
 });
 
 describe("normalizeInboundSlackEvent", () => {

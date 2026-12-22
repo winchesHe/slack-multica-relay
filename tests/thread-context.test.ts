@@ -246,4 +246,55 @@ describe("fetchSlackThreadContext", () => {
     expect(desc).toContain("Rex Zeng (U_REX)");
     expect(desc).toContain("Winches He (U_WIN)");
   });
+
+  it("prefers blocks content even when slightly longer and merges text on unknown blocks", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          ok: true,
+          messages: [
+            {
+              ts: baseEvent.threadTs,
+              user: "U_BOT",
+              text: "PR 927 摘要",
+              blocks: [
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: "PR 927 摘要，P1 未修，禁止合并",
+                  },
+                },
+              ],
+              reply_count: 1,
+            },
+            {
+              ts: "1796106205.000001",
+              user: "U_BOT",
+              text: "摘要",
+              blocks: [
+                {
+                  type: "section",
+                  text: {
+                    type: "mrkdwn",
+                    text: "<@U2> 请处理",
+                  },
+                },
+                { type: "future_widget" },
+              ],
+            },
+          ],
+          has_more: false,
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+
+    const ctx = await fetchSlackThreadContext("xoxp-test", baseEvent, fetchMock);
+    expect(ctx.status).toBe("available");
+    if (ctx.status === "available") {
+      expect(ctx.messages[0]?.text).toBe("PR 927 摘要，P1 未修，禁止合并");
+      expect(ctx.messages[1]?.text).toBe("<@U2> 请处理\n摘要");
+    }
+  });
 });

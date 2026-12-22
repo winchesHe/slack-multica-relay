@@ -1,4 +1,5 @@
 import { Buffer } from "node:buffer";
+import { resolveMessageText } from "./inbound-policy.js";
 import type { SlackThreadEvent } from "./thread-router.js";
 
 const SLACK_REPLIES_URL = "https://slack.com/api/conversations.replies";
@@ -68,7 +69,8 @@ function normalizeMessage(
   maxTextBytes = MAX_MESSAGE_TEXT_BYTES,
 ): { msg: SlackThreadContextMessage; clipped: boolean } | null {
   if (!isObject(raw) || typeof raw.ts !== "string" || !raw.ts) return null;
-  const rawText = typeof raw.text === "string" ? raw.text : "";
+  const baseText = typeof raw.text === "string" ? raw.text : "";
+  const rawText = resolveMessageText(raw, baseText);
   const { value: text, clipped } = clipUtf8(rawText, maxTextBytes);
   const msg: SlackThreadContextMessage = { ts: raw.ts, text };
   if (typeof raw.user === "string" && raw.user) msg.user = raw.user;

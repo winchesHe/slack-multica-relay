@@ -6,6 +6,7 @@ import {
   findTargetMention,
   isCancelCommand,
   canCancelTask,
+  type MentionMatch,
 } from "./mentions.js";
 import { normalizeInboundSlackEvent } from "./inbound-policy.js";
 import {
@@ -46,6 +47,11 @@ export async function readBody(request: Request): Promise<string> {
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
+function isTargetMention(mention: MentionMatch, config: RelayConfig): boolean {
+  return mention.type === "user"
+    ? config.targetUserIds.has(mention.id)
+    : config.targetSubteamIds.has(mention.id);
+}
 function admitted(event: SlackThreadEvent, config: RelayConfig): boolean {
   return (
     event.teamId === config.teamId &&
@@ -56,11 +62,12 @@ function admitted(event: SlackThreadEvent, config: RelayConfig): boolean {
     (config.allowAllSenders ||
       config.allowedSenderIds.has(event.senderUserId)) &&
     !config.blockedSenderIds.has(event.senderUserId) &&
-    !!findTargetMention(
-      event.text,
-      config.targetUserIds,
-      config.targetSubteamIds,
-    )
+    (isTargetMention(event.mention, config) ||
+      !!findTargetMention(
+        event.text,
+        config.targetUserIds,
+        config.targetSubteamIds,
+      ))
   );
 }
 function parsedEvent(value: unknown): SlackThreadEvent {
@@ -210,6 +217,7 @@ export async function acceptSlack(
     config.targetUserIds,
     config.targetSubteamIds,
     config.cancelKeywords,
+    isTargetMention(payload.mention, config),
   )
     ? "cancel"
     : "dispatch";
@@ -333,6 +341,7 @@ export async function consumeQueue(
     config.targetUserIds,
     config.targetSubteamIds,
     config.cancelKeywords,
+    isTargetMention(event.mention, config),
   )
     ? "cancel"
     : "dispatch";

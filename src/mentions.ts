@@ -36,7 +36,7 @@ export function isSupportedMessage(event: SlackMessageEvent): boolean {
   return (event.type === 'message' || event.type === 'app_mention')
     && typeof event.channel === 'string'
     && typeof event.ts === 'string'
-    && typeof event.text === 'string'
+    && (typeof event.text === 'string' || Array.isArray(event.blocks))
     && CONVERSATIONAL_SUBTYPES.has(subtype);
 }
 
@@ -64,8 +64,9 @@ export function isCancelCommand(
   targetUserIds: ReadonlySet<string>,
   targetSubteamIds: ReadonlySet<string>,
   cancelKeywords: ReadonlySet<string>,
+  alreadyAddressed = false,
 ): boolean {
-  if (!findTargetMention(text, targetUserIds, targetSubteamIds)) return false;
+  if (!alreadyAddressed && !findTargetMention(text, targetUserIds, targetSubteamIds)) return false;
   const command = text
     .replace(USER_MENTION, (mention, id: string) => targetUserIds.has(id) ? '' : mention)
     .replace(SUBTEAM_MENTION, (mention, id: string) => targetSubteamIds.has(id) ? '' : mention)
