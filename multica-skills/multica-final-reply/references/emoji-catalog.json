@@ -1168,8 +1168,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-26/208c3ccf89d8537b.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "红温怒吼；情绪过激"
+      "tier": "banter",
+      "visual": "红温怒吼；夸张红温吐槽（限熟人玩笑）"
     },
     {
       "name": "c-27",
@@ -1352,8 +1352,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-aoman/1bd7c57943cd7284.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "傲慢翻白眼；易冒犯"
+      "tier": "banter",
+      "visual": "傲慢翻白眼；搞怪傲娇（限熟人玩笑）"
     },
     {
       "name": "c-baiyan",
@@ -1376,16 +1376,16 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-bishi/63be36308fb8f7ea.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "鄙视；易冒犯"
+      "tier": "banter",
+      "visual": "鄙视；熟人吐槽（不冲正式工作）"
     },
     {
       "name": "c-caidao",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-caidao/5d66f8e7d4d92c83.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "菜刀；攻击性雷区"
+      "tier": "banter",
+      "visual": "菜刀；熟人玩笑“想刀人/别逼我”"
     },
     {
       "name": "c-chigua",
@@ -1416,8 +1416,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-coshuaji/f149b9fd92929e63.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "蓝白条内裤套头滑稽；职场低俗雷区"
+      "tier": "banter",
+      "visual": "蓝白条内裤头套滑稽；熟人搞怪整活"
     },
     {
       "name": "c-diaoxie",
@@ -1456,8 +1456,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-dogeyuanliangta/2efbaadd89eca3c6.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "绿帽狗头；敏感梗雷区"
+      "tier": "banter",
+      "visual": "绿帽狗头；酷安原谅梗（限玩梗语境）"
     },
     {
       "name": "c-doujiyanhuaji",
@@ -1496,8 +1496,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fanu/ed6a5c7b6043c011.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "喷火暴怒；攻击性雷区"
+      "tier": "banter",
+      "visual": "喷火暴怒；夸张炸毛吐槽（限熟人玩笑）"
     },
     {
       "name": "c-fived",
@@ -1576,8 +1576,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-hehe/16d90eeec01b5416.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "阴阳呵呵脸；易被误解为嘲讽，非友好微笑"
+      "tier": "banter",
+      "visual": "经典阴阳呵呵脸；搞怪阴阳（勿当友好微笑，正常微笑用 c-weixiao）"
     },
     {
       "name": "c-heiha",
@@ -1640,8 +1640,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-huoba/7bf790b046ebff8c.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "火把；起哄"
+      "tier": "banter",
+      "visual": "火把；玩梗起哄（限熟人玩笑）"
     },
     {
       "name": "c-jingya",
@@ -1680,8 +1680,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-koubi/14b98022174dc6c3.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "抠鼻嫌弃；易冒犯"
+      "tier": "banter",
+      "visual": "抠鼻嫌弃；冷漠吐槽（限熟人玩笑）"
     },
     {
       "name": "c-ku",
@@ -1704,8 +1704,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-kuanlvmao/5d66f8e7d4d92c83.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "酷安绿帽；敏感梗雷区"
+      "tier": "banter",
+      "visual": "酷安绿帽；酷安梗（限玩梗语境）"
     },
     {
       "name": "c-liuhanhuaji",
@@ -1728,8 +1728,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-lvmao/1310066b51174e00.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "绿帽；敏感梗雷区"
+      "tier": "banter",
+      "visual": "绿帽；酷安梗（限玩梗语境）"
     },
     {
       "name": "c-lvyaowan",
@@ -1848,8 +1848,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-pen/66542e20cc5c0f7c.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "喷水狂喷；攻击性雷区"
+      "tier": "banter",
+      "visual": "喷水狂喷；吐槽太离谱（限熟人玩笑）"
     },
     {
       "name": "c-penxue",
@@ -1880,8 +1880,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-pyjiaoyi/f40829610be66009.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "PY 交易；敏感梗雷区"
+      "tier": "banter",
+      "visual": "PY 交易；熟人互助玩梗"
     },
     {
       "name": "c-qiang",
@@ -1896,8 +1896,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-qinqin/ebc35d786df40576.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "亲亲；职场亲昵雷区"
+      "tier": "banter",
+      "visual": "闭眼亲亲；仅熟人亲昵玩笑"
     },
     {
       "name": "c-qqdoge",
@@ -1912,24 +1912,24 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-ruo/357f52442c865503.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "大拇指朝下；负评冒犯"
+      "tier": "banter",
+      "visual": "大拇指朝下；吐槽烂代码/烂设计（不直接冲人）"
     },
     {
       "name": "c-se",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-se/1dbd0d12e927974c.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "爱心眼色眯眯；职场不宜"
+      "tier": "banter",
+      "visual": "爱心眼花痴；夸张夸赞或熟人玩笑"
     },
     {
       "name": "c-shounuehuaji",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-shounuehuaji/aab5693c25815f48.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "鼻青脸肿挨打滑稽；画面过激"
+      "tier": "banter",
+      "visual": "鼻青脸肿滑稽；被需求或 Bug 毒打自嘲"
     },
     {
       "name": "c-shui",
@@ -2112,8 +2112,8 @@
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-yinxian/bc6ba5741c11e82b.png",
       "alias_of": null,
       "pack": "c",
-      "tier": "avoid",
-      "visual": "阴险冷笑；易冒犯"
+      "tier": "banter",
+      "visual": "阴险冷笑；抖机灵、暗搓搓调侃"
     },
     {
       "name": "c-yiwen",
