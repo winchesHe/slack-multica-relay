@@ -3,11 +3,11 @@
     "id": "T011CF3CMJN",
     "name": "MoeGo"
   },
-  "captured_at": "2026-09-09T06:08:42.494Z",
+  "captured_at": "2026-12-23T08:30:00.000Z",
   "source_url": "https://moegoworkspace.slack.com/customize/emoji",
-  "source": "网页自定义表情目录",
+  "source": "网页自定义表情目录（2026-09-09，1111 条）+ #feature-slack-reminder 增量 c- 酷安系列（2026-12-23，140 条，已逐图核验标注 pack/tier/visual）",
   "scope": "自定义表情；不包含 Slack 标准 Unicode 表情",
-  "count": 1111,
+  "count": 1251,
   "complete": true,
   "alias_status": "网页未提供别名指向，alias_of 为 null 表示未知，不代表没有别名",
   "disabled_names": [
@@ -20,11 +20,6 @@
       "alias_of": null
     },
     {
-      "name": "10_10",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/10_10/db9bdd0ac82983a1.png",
-      "alias_of": null
-    },
-    {
       "name": "1000",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/1000/17f6d41391d7d6d8.png",
       "alias_of": null
@@ -32,6 +27,11 @@
     {
       "name": "1000000",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/1000000/a69748821e44bac1.png",
+      "alias_of": null
+    },
+    {
+      "name": "10_10",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/10_10/db9bdd0ac82983a1.png",
       "alias_of": null
     },
     {
@@ -555,13 +555,13 @@
       "alias_of": null
     },
     {
-      "name": "are_you_ok",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/are_you_ok/2a2bb56947ef2e27.png",
+      "name": "are-u-sure",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/are-u-sure/aa0608b76cdc84d3.png",
       "alias_of": null
     },
     {
-      "name": "are-u-sure",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/are-u-sure/aa0608b76cdc84d3.png",
+      "name": "are_you_ok",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/are_you_ok/2a2bb56947ef2e27.png",
       "alias_of": null
     },
     {
@@ -615,11 +615,6 @@
       "alias_of": null
     },
     {
-      "name": "awesome_pink",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/awesome_pink/9b9cb1c2cc84c21b.gif",
-      "alias_of": null
-    },
-    {
       "name": "awesome-sauce",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/awesome-sauce/0637485c6bee4df0.gif",
       "alias_of": null
@@ -627,6 +622,11 @@
     {
       "name": "awesome1",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/awesome1/6412013fe3911441.jpg",
+      "alias_of": null
+    },
+    {
+      "name": "awesome_pink",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/awesome_pink/9b9cb1c2cc84c21b.gif",
       "alias_of": null
     },
     {
@@ -770,11 +770,6 @@
       "alias_of": null
     },
     {
-      "name": "blob_aww",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/blob_aww/97c005f14522ca37.png",
-      "alias_of": null
-    },
-    {
       "name": "blob-hearts",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/blob-hearts/c565ccaa323bb29d.gif",
       "alias_of": null
@@ -797,6 +792,11 @@
     {
       "name": "blob-wave",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/blob-wave/76d7bb1d3204efb7.gif",
+      "alias_of": null
+    },
+    {
+      "name": "blob_aww",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/blob_aww/97c005f14522ca37.png",
       "alias_of": null
     },
     {
@@ -1020,6 +1020,1126 @@
       "alias_of": null
     },
     {
+      "name": "c-1",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-1/224fb70c7b7eec49.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "5分硬币"
+    },
+    {
+      "name": "c-10",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-10/dc5e69bfa00cf51c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "1分硬币"
+    },
+    {
+      "name": "c-11",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-11/dc5e69bfa00cf51c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "€5 硬币"
+    },
+    {
+      "name": "c-12",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-12/cb007f6008741ddf.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "打哈欠；困了、累瘫"
+    },
+    {
+      "name": "c-13",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-13/66542e20cc5c0f7c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "€1 硬币"
+    },
+    {
+      "name": "c-14",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-14/7bf790b046ebff8c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "$5 硬币"
+    },
+    {
+      "name": "c-15",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-15/c065d637c94a8b09.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "€2 硬币"
+    },
+    {
+      "name": "c-16",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-16/b5a49f0c281db5ef.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "20 金币"
+    },
+    {
+      "name": "c-17",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-17/55b6aa2674a17477.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "金色酷安 CA 币"
+    },
+    {
+      "name": "c-18",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-18/117ef395ffd29b5f.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "$2 硬币"
+    },
+    {
+      "name": "c-19",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-19/117ef395ffd29b5f.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "50 金币"
+    },
+    {
+      "name": "c-2",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-2/224fb70c7b7eec49.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "2分硬币"
+    },
+    {
+      "name": "c-20",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-20/aab5693c25815f48.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "笑脸面具下大哭；表面稳住实则破防"
+    },
+    {
+      "name": "c-21",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-21/810b9a33682d5a8a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "浅金酷安 CA 币"
+    },
+    {
+      "name": "c-22",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-22/f3023ae5f0483f1c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "挤眉憋笑；酸爽"
+    },
+    {
+      "name": "c-23",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-23/4a1416af7553836a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "端茶滑稽；喝茶看戏、淡定吃瓜"
+    },
+    {
+      "name": "c-24",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-24/4a1416af7553836a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "CA标鱼钩；钓鱼梗"
+    },
+    {
+      "name": "c-25",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-25/208c3ccf89d8537b.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "2毛硬币"
+    },
+    {
+      "name": "c-26",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-26/208c3ccf89d8537b.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "红温怒吼；夸张红温吐槽（限熟人玩笑）"
+    },
+    {
+      "name": "c-27",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-27/1f174e046938a98c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "八字眉淡笑；勉强营业、行吧"
+    },
+    {
+      "name": "c-28",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-28/977de3ac79f656f6.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "1毛硬币"
+    },
+    {
+      "name": "c-29",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-29/0bce372fce168826.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "鼓嘴斜眼；轻微不爽"
+    },
+    {
+      "name": "c-3",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-3/a24bc91d67f6d207.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "$1 硬币"
+    },
+    {
+      "name": "c-30",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-30/0bce372fce168826.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "10 金币"
+    },
+    {
+      "name": "c-31",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-31/c25ae8719ba47a80.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "红脸歪嘴耐克嘴；得意坏笑"
+    },
+    {
+      "name": "c-32",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-32/c25ae8719ba47a80.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "¥2 硬币"
+    },
+    {
+      "name": "c-33",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-33/357f52442c865503.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "桌沿探头大眼含泪；可怜巴巴、求轻拍"
+    },
+    {
+      "name": "c-34",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-34/453ca53fe0f6707b.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "捂扇偷笑；掩面吃瓜"
+    },
+    {
+      "name": "c-35",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-35/a01baf8f6460ca03.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "闭单眼嘟嘴；略显嫌弃或思索"
+    },
+    {
+      "name": "c-36",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-36/f40829610be66009.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "¥5 硬币"
+    },
+    {
+      "name": "c-37",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-37/5b9fc14ac3a69c0e.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "仰头偷笑；事不关己装傻"
+    },
+    {
+      "name": "c-38",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-38/6310b6f4c5f2e2d3.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "拿扇吐舌滑稽；看热闹吃瓜"
+    },
+    {
+      "name": "c-39",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-39/d143a47439ce09e8.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "5毛硬币"
+    },
+    {
+      "name": "c-4",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-4/8f0e57997407d395.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "绿色酷安 CA 硬币"
+    },
+    {
+      "name": "c-40",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-40/0035f33a1553c960.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "哭脸面具下偷笑；假哭暗爽"
+    },
+    {
+      "name": "c-5",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-5/8f0e57997407d395.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "100 金币"
+    },
+    {
+      "name": "c-6",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-6/1dbd0d12e927974c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "墙后探头偷看；暗中观察、发现线索"
+    },
+    {
+      "name": "c-7",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-7/05806f8187dcd27d.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "斜眼淡笑；意味深长、懂的都懂"
+    },
+    {
+      "name": "c-8",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-8/05806f8187dcd27d.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "银色酷安 CA 硬币"
+    },
+    {
+      "name": "c-9",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-9/ae184f162ef4e531.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "¥1 硬币"
+    },
+    {
+      "name": "c-aixin",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-aixin/302e2de25d21449a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "红爱心；点赞、感谢"
+    },
+    {
+      "name": "c-aoman",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-aoman/1bd7c57943cd7284.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "傲慢翻白眼；搞怪傲娇（限熟人玩笑）"
+    },
+    {
+      "name": "c-baiyan",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-baiyan/ed6a5c7b6043c011.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "吹口哨翻白眼；装无辜"
+    },
+    {
+      "name": "c-baoquan",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-baoquan/e105098e5f15fd82.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "抱拳；致谢、辛苦了、配合顺利"
+    },
+    {
+      "name": "c-bishi",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-bishi/63be36308fb8f7ea.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "鄙视；熟人吐槽（不冲正式工作）"
+    },
+    {
+      "name": "c-caidao",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-caidao/5d66f8e7d4d92c83.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "菜刀；熟人玩笑“想刀人/别逼我”"
+    },
+    {
+      "name": "c-chigua",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-chigua/f3023ae5f0483f1c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "吃西瓜；围观吃瓜"
+    },
+    {
+      "name": "c-ciya",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-ciya/927c792d0499349c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "呲牙大笑；爽朗积极"
+    },
+    {
+      "name": "c-coolb",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-coolb/b47932450f8d128f.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "酷币"
+    },
+    {
+      "name": "c-coshuaji",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-coshuaji/f149b9fd92929e63.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "蓝白条内裤头套滑稽；熟人搞怪整活"
+    },
+    {
+      "name": "c-diaoxie",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-diaoxie/0dc361d91a027782.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "凋谢玫瑰；凉了、可惜"
+    },
+    {
+      "name": "c-doge",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-doge/732885edb53093b3.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "经典狗头；玩梗、轻松保命"
+    },
+    {
+      "name": "c-dogehechi",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-dogehechi/adeeab290b229d8e.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "狗头张嘴呵斥；玩笑吓唬"
+    },
+    {
+      "name": "c-dogexiaoku",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-dogexiaoku/0dc361d91a027782.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "狗头笑哭；又好笑又离谱"
+    },
+    {
+      "name": "c-dogeyuanliangta",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-dogeyuanliangta/2efbaadd89eca3c6.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "绿帽狗头；酷安原谅梗（限玩梗语境）"
+    },
+    {
+      "name": "c-doujiyanhuaji",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-doujiyanhuaji/3cba4342447f51d5.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "斗鸡眼滑稽；傻乐逗比"
+    },
+    {
+      "name": "c-erha",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-erha/e64d2327a3d8d27a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "吐舌二哈；犯傻自嘲"
+    },
+    {
+      "name": "c-erhading",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-erhading/a24bc91d67f6d207.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "二哈凝视；沉默盯人"
+    },
+    {
+      "name": "c-fadai",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fadai/0ffd8df06337a171.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "流汗发呆；一时懵住"
+    },
+    {
+      "name": "c-fanu",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fanu/ed6a5c7b6043c011.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "喷火暴怒；夸张炸毛吐槽（限熟人玩笑）"
+    },
+    {
+      "name": "c-fived",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fived/adeeab290b229d8e.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "5$ 硬币"
+    },
+    {
+      "name": "c-fivef",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fivef/f149b9fd92929e63.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "5分硬币"
+    },
+    {
+      "name": "c-fivem",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fivem/55b6aa2674a17477.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "5毛硬币"
+    },
+    {
+      "name": "c-fiveo",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fiveo/8f355b65f511788c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "5€ 硬币"
+    },
+    {
+      "name": "c-fivey",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fivey/6b5da85e5f4f417a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "5块硬币"
+    },
+    {
+      "name": "c-fy",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-fy/b21ff21a06da8587.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "50 硬币"
+    },
+    {
+      "name": "c-hahaha",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-hahaha/0ffd8df06337a171.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "张嘴大笑；轻松开心"
+    },
+    {
+      "name": "c-haixiu",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-haixiu/e32c1ef56f94b5c7.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "闭眼脸红；谦虚、不好意思"
+    },
+    {
+      "name": "c-han",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-han/69b4ee2e4cd4bc3d.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "皱眉滴汗；略棘手、小尴尬"
+    },
+    {
+      "name": "c-hehe",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-hehe/16d90eeec01b5416.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "经典阴阳呵呵脸；搞怪阴阳（勿当友好微笑，正常微笑用 c-weixiao）"
+    },
+    {
+      "name": "c-heiha",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-heiha/c48a2f39b909fc19.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "托腮卖萌；俏皮得意"
+    },
+    {
+      "name": "c-heixian",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-heixian/b47932450f8d128f.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "满头黑线；无语冷场"
+    },
+    {
+      "name": "c-hejiu",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-hejiu/c3655b4ec3020649.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "边哭边灌酒；修麻了借酒浇愁自嘲"
+    },
+    {
+      "name": "c-hongyaowan",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-hongyaowan/cb007f6008741ddf.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "红药丸；酷安梗"
+    },
+    {
+      "name": "c-huaixiao",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-huaixiao/911917fd7d7b2c40.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "露齿坏笑；调侃"
+    },
+    {
+      "name": "c-huaji",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-huaji/1f174e046938a98c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "经典滑稽；懂的都懂、轻松抖机灵"
+    },
+    {
+      "name": "c-huanhu",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-huanhu/09aff96a5c934466.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "仰头欢呼；大功告成、发布通过"
+    },
+    {
+      "name": "c-huoba",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-huoba/7bf790b046ebff8c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "火把；玩梗起哄（限熟人玩笑）"
+    },
+    {
+      "name": "c-jingya",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-jingya/3b686c390413b0e8.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "O嘴惊讶；意外发现"
+    },
+    {
+      "name": "c-jizhi",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-jizhi/e32c1ef56f94b5c7.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "托下巴机智；看穿根因、想到解法"
+    },
+    {
+      "name": "c-keai",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-keai/14107349872890cf.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "眨眼吐舌；轻松友好"
+    },
+    {
+      "name": "c-kelian",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-kelian/0e72895aaec09117.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "泪眼汪汪；求帮忙、求饶"
+    },
+    {
+      "name": "c-koubi",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-koubi/14b98022174dc6c3.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "抠鼻嫌弃；冷漠吐槽（限熟人玩笑）"
+    },
+    {
+      "name": "c-ku",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-ku/302e2de25d21449a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "墨镜金链；丝滑解决、带点酷"
+    },
+    {
+      "name": "c-kuan",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-kuan/e105098e5f15fd82.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "酷安绿标；酷安标识"
+    },
+    {
+      "name": "c-kuanlvmao",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-kuanlvmao/5d66f8e7d4d92c83.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "酷安绿帽；酷安梗（限玩梗语境）"
+    },
+    {
+      "name": "c-liuhanhuaji",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-liuhanhuaji/2454356460a56ee7.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "流汗滑稽；尴尬、离谱、小心吐槽"
+    },
+    {
+      "name": "c-liulei",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-liulei/1b7d6b5a244a5c24.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "双瀑布大哭；崩了、太惨了自嘲"
+    },
+    {
+      "name": "c-lvmao",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-lvmao/1310066b51174e00.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "绿帽；酷安梗（限玩梗语境）"
+    },
+    {
+      "name": "c-lvyaowan",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-lvyaowan/c065d637c94a8b09.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "绿药丸；酷安梗"
+    },
+    {
+      "name": "c-meigui",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-meigui/c48a2f39b909fc19.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "红玫瑰；友好致谢、支持"
+    },
+    {
+      "name": "c-miaomiao",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-miaomiao/5b3c30de48881ad0.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "酷安猫头；温和卖萌"
+    },
+    {
+      "name": "c-mojinghuaji",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-mojinghuaji/3b686c390413b0e8.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "墨镜滑稽；从容装酷、小得意"
+    },
+    {
+      "name": "c-naikezui",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-naikezui/ae69e13a1004cab5.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "红脸歪嘴耐克嘴；得意坏笑"
+    },
+    {
+      "name": "c-nanguo",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-nanguo/f5d2dea79c9e88af.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "撇嘴难过；可惜、小遗憾"
+    },
+    {
+      "name": "c-nb",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-nb/1b7d6b5a244a5c24.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "牛举啤酒竖拇指；牛啤、真心夸厉害"
+    },
+    {
+      "name": "c-ok",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-ok/a01baf8f6460ca03.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "OK手势；收到、妥了、没问题"
+    },
+    {
+      "name": "c-oned",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-oned/d143a47439ce09e8.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "1$ 硬币"
+    },
+    {
+      "name": "c-onef",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-onef/732885edb53093b3.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "1分硬币"
+    },
+    {
+      "name": "c-onem",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-onem/d48817c19250ef7d.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "1毛硬币"
+    },
+    {
+      "name": "c-oneo",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-oneo/be20d843547e4d82.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "1€ 硬币"
+    },
+    {
+      "name": "c-oney",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-oney/6b5da85e5f4f417a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "1块硬币"
+    },
+    {
+      "name": "c-oy",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-oy/d2a8d2048c02f315.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "100 硬币"
+    },
+    {
+      "name": "c-pen",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-pen/66542e20cc5c0f7c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "喷水狂喷；吐槽太离谱（限熟人玩笑）"
+    },
+    {
+      "name": "c-penxue",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-penxue/7956d9cae5f8c508.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "吐血；踩大坑被整吐血自嘲"
+    },
+    {
+      "name": "c-piezui",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-piezui/69b4ee2e4cd4bc3d.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "撇嘴委屈；有点难办"
+    },
+    {
+      "name": "c-pu",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-pu/e64d2327a3d8d27a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "捂嘴喷笑；笑喷了"
+    },
+    {
+      "name": "c-pyjiaoyi",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-pyjiaoyi/f40829610be66009.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "PY 交易；熟人互助玩梗"
+    },
+    {
+      "name": "c-qiang",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-qiang/6b0fda88a55ddb42.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "竖大拇指；认可、赞同、Approve"
+    },
+    {
+      "name": "c-qinqin",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-qinqin/ebc35d786df40576.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "闭眼亲亲；仅熟人亲昵玩笑"
+    },
+    {
+      "name": "c-qqdoge",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-qqdoge/1edd3f35530b4322.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "侧视狗头；委婉保命"
+    },
+    {
+      "name": "c-ruo",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-ruo/357f52442c865503.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "大拇指朝下；吐槽烂代码/烂设计（不直接冲人）"
+    },
+    {
+      "name": "c-se",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-se/1dbd0d12e927974c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "爱心眼花痴；夸张夸赞或熟人玩笑"
+    },
+    {
+      "name": "c-shounuehuaji",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-shounuehuaji/aab5693c25815f48.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "鼻青脸肿滑稽；被需求或 Bug 毒打自嘲"
+    },
+    {
+      "name": "c-shui",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-shui/911917fd7d7b2c40.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "睡觉 Zzz；等后续、休眠"
+    },
+    {
+      "name": "c-teny",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-teny/1edd3f35530b4322.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "10 硬币"
+    },
+    {
+      "name": "c-tuosai",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-tuosai/1deae2071b123db4.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "闭眼托腮；沉思、权衡取舍"
+    },
+    {
+      "name": "c-tushe",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-tushe/ae331451c7f4aef3.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "吐舌调皮；俏皮玩笑"
+    },
+    {
+      "name": "c-twod",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-twod/16c4529b5f16bfc6.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "2$ 硬币"
+    },
+    {
+      "name": "c-twof",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-twof/6b0fda88a55ddb42.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "2分硬币"
+    },
+    {
+      "name": "c-twom",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-twom/09aff96a5c934466.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "2毛硬币"
+    },
+    {
+      "name": "c-twoo",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-twoo/2f55462191daa6b8.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "2€ 硬币"
+    },
+    {
+      "name": "c-twoy",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-twoy/1bd7c57943cd7284.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "2块硬币"
+    },
+    {
+      "name": "c-ty",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-ty/b21ff21a06da8587.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "coin_noise",
+      "visual": "20 硬币"
+    },
+    {
+      "name": "c-weiqu",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-weiqu/2f55462191daa6b8.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "对手指委屈；承认小疏漏"
+    },
+    {
+      "name": "c-weiweiyixiao",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-weiweiyixiao/d5fb2e91d342969d.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "微微一笑；从容淡定"
+    },
+    {
+      "name": "c-weixiao",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-weixiao/bc6ba5741c11e82b.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "猫嘴微笑；温和答完、友好说明"
+    },
+    {
+      "name": "c-wozuimei",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-wozuimei/1deae2071b123db4.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "捧脸我最美；玩笑自夸"
+    },
+    {
+      "name": "c-wulian",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-wulian/016aba8f2bb7227c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "捂脸哭笑；认栽、小翻车"
+    },
+    {
+      "name": "c-wunai",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-wunai/3cba4342447f51d5.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "摊手；客观受限、只能这样"
+    },
+    {
+      "name": "c-wuyu",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-wuyu/b54cefa91a9ea568.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "闭眼佛系笑；佛系无语"
+    },
+    {
+      "name": "c-wuzuixiao",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-wuzuixiao/2633dc9ce9745df7.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "捂嘴偷笑；小开心"
+    },
+    {
+      "name": "c-xiaoku",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-xiaoku/8f355b65f511788c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "笑哭；又好笑又离谱"
+    },
+    {
+      "name": "c-xiaoyan",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-xiaoyan/ebc35d786df40576.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "笑眼；轻松办好、愉快收尾"
+    },
+    {
+      "name": "c-xinsui",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-xinsui/cd34c1a73ec6ddba.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "playful",
+      "visual": "红心碎裂；小打击、又挂了自嘲"
+    },
+    {
+      "name": "c-ye",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-ye/9f9962da2dec075a.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "比耶咧嘴；搞定、成功"
+    },
+    {
+      "name": "c-yinxian",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-yinxian/bc6ba5741c11e82b.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "banter",
+      "visual": "阴险冷笑；抖机灵、暗搓搓调侃"
+    },
+    {
+      "name": "c-yiwen",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-yiwen/0e72895aaec09117.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "歪头三问号；信息不足、待澄清"
+    },
+    {
+      "name": "c-zaijian",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-zaijian/927c792d0499349c.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "微笑挥手；告一段落"
+    },
+    {
+      "name": "c-zhoumei",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/c-zhoumei/2454356460a56ee7.png",
+      "alias_of": null,
+      "pack": "c",
+      "tier": "safe",
+      "visual": "皱眉担忧；发现风险、有问题需改"
+    },
+    {
       "name": "ca192ce5e871feddc7b419346b2636a0",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/ca192ce5e871feddc7b419346b2636a0/6bff0109887c030f.png",
       "alias_of": null
@@ -1037,11 +2157,6 @@
     {
       "name": "carlton",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/carlton/1bf610115fee08c1.gif",
-      "alias_of": null
-    },
-    {
-      "name": "cat_party",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/cat_party/293ae6ea26ed0b0f.gif",
       "alias_of": null
     },
     {
@@ -1082,6 +2197,11 @@
     {
       "name": "cat-see",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/cat-see/544b459eec88bd47.png",
+      "alias_of": null
+    },
+    {
+      "name": "cat_party",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/cat_party/293ae6ea26ed0b0f.gif",
       "alias_of": null
     },
     {
@@ -1155,11 +2275,6 @@
       "alias_of": null
     },
     {
-      "name": "chill_guy",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/chill_guy/dc9efe228f0986fe.png",
-      "alias_of": null
-    },
-    {
       "name": "chill-guy",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/chill-guy/0bfb0e595fc00dd5.png",
       "alias_of": null
@@ -1167,6 +2282,11 @@
     {
       "name": "chill-out",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/chill-out/70e059a7969f9786.gif",
+      "alias_of": null
+    },
+    {
+      "name": "chill_guy",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/chill_guy/dc9efe228f0986fe.png",
       "alias_of": null
     },
     {
@@ -1225,11 +2345,6 @@
       "alias_of": null
     },
     {
-      "name": "cleanshot_2025-06-17_at_142749_2x-removebg-preview",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/cleanshot_2025-06-17_at_142749_2x-removebg-preview/eaa7301dd67cf56b.png",
-      "alias_of": null
-    },
-    {
       "name": "cleanshot-2024-04-09-at-1211582x",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/cleanshot-2024-04-09-at-1211582x/39ea08dce1402e33.png",
       "alias_of": null
@@ -1242,6 +2357,11 @@
     {
       "name": "cleanshot-2025-03-07-at-094632",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/cleanshot-2025-03-07-at-094632/1f42b68f390dcabc.png",
+      "alias_of": null
+    },
+    {
+      "name": "cleanshot_2025-06-17_at_142749_2x-removebg-preview",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/cleanshot_2025-06-17_at_142749_2x-removebg-preview/eaa7301dd67cf56b.png",
       "alias_of": null
     },
     {
@@ -1295,6 +2415,11 @@
       "alias_of": null
     },
     {
+      "name": "confused-numbers",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/confused-numbers/e20e2ca9c9e4dd2b.gif",
+      "alias_of": null
+    },
+    {
       "name": "confused_dog",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/confused_dog/2bb7e82d36c6f2c2.gif",
       "alias_of": null
@@ -1302,11 +2427,6 @@
     {
       "name": "confused_wing",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/confused_wing/683aa167275151e8.png",
-      "alias_of": null
-    },
-    {
-      "name": "confused-numbers",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/confused-numbers/e20e2ca9c9e4dd2b.gif",
       "alias_of": null
     },
     {
@@ -1335,16 +2455,6 @@
       "alias_of": null
     },
     {
-      "name": "cool_doge",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/cool_doge/cfa3b3159e1b65f8.gif",
-      "alias_of": null
-    },
-    {
-      "name": "cool_guy",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/cool_guy/b222da33d77330cb.png",
-      "alias_of": null
-    },
-    {
       "name": "cool-1",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/cool-1/9e8a9b7208507b50.gif",
       "alias_of": null
@@ -1352,6 +2462,16 @@
     {
       "name": "cool-bob",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/cool-bob/7ac7f9a7d28aff40.jpg",
+      "alias_of": null
+    },
+    {
+      "name": "cool_doge",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/cool_doge/cfa3b3159e1b65f8.gif",
+      "alias_of": null
+    },
+    {
+      "name": "cool_guy",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/cool_guy/b222da33d77330cb.png",
       "alias_of": null
     },
     {
@@ -1500,11 +2620,6 @@
       "alias_of": null
     },
     {
-      "name": "dog_tongue",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/dog_tongue/120e81e1ef8f373c.gif",
-      "alias_of": null
-    },
-    {
       "name": "dog-cry",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/dog-cry/7c299f127f516671.png",
       "alias_of": null
@@ -1515,13 +2630,13 @@
       "alias_of": null
     },
     {
-      "name": "doge",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/doge/c27b5683ecaaeac6.png",
+      "name": "dog_tongue",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/dog_tongue/120e81e1ef8f373c.gif",
       "alias_of": null
     },
     {
-      "name": "doge_finger_guns",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/doge_finger_guns/21e449f26e26bcb7.png",
+      "name": "doge",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/doge/c27b5683ecaaeac6.png",
       "alias_of": null
     },
     {
@@ -1537,6 +2652,11 @@
     {
       "name": "doge4",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/doge4/dad75db02d5bc1c8.png",
+      "alias_of": null
+    },
+    {
+      "name": "doge_finger_guns",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/doge_finger_guns/21e449f26e26bcb7.png",
       "alias_of": null
     },
     {
@@ -1650,13 +2770,13 @@
       "alias_of": null
     },
     {
-      "name": "dont_worry_be_happy",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/dont_worry_be_happy/6faa733d2710a9b2.jpg",
+      "name": "dont-fight",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/dont-fight/490e2dc53a1e801e.gif",
       "alias_of": null
     },
     {
-      "name": "dont-fight",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/dont-fight/490e2dc53a1e801e.gif",
+      "name": "dont_worry_be_happy",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/dont_worry_be_happy/6faa733d2710a9b2.jpg",
       "alias_of": null
     },
     {
@@ -2100,13 +3220,13 @@
       "alias_of": null
     },
     {
-      "name": "good_fixed",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/good_fixed/4cb7eaea52841ab1.png",
+      "name": "good-catch",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/good-catch/7cf0c74abaedcfdd.jpg",
       "alias_of": null
     },
     {
-      "name": "good-catch",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/good-catch/7cf0c74abaedcfdd.jpg",
+      "name": "good_fixed",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/good_fixed/4cb7eaea52841ab1.png",
       "alias_of": null
     },
     {
@@ -2375,11 +3495,6 @@
       "alias_of": null
     },
     {
-      "name": "heart_pizza",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/heart_pizza/c75087ae12d875e8.png",
-      "alias_of": null
-    },
-    {
       "name": "heart-eyes-slackbot",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/heart-eyes-slackbot/f52a3401cf31d3a8.png",
       "alias_of": null
@@ -2402,6 +3517,11 @@
     {
       "name": "heart-thx",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/heart-thx/b004ef5a78ecad46.png",
+      "alias_of": null
+    },
+    {
+      "name": "heart_pizza",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/heart_pizza/c75087ae12d875e8.png",
       "alias_of": null
     },
     {
@@ -2475,21 +3595,6 @@
       "alias_of": null
     },
     {
-      "name": "i_am_so_vegetable",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/i_am_so_vegetable/3766f8576f01e7a9.jpg",
-      "alias_of": null
-    },
-    {
-      "name": "i_laugh_you",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/i_laugh_you/29bd5cd40583fc74.png",
-      "alias_of": null
-    },
-    {
-      "name": "i_peter_heart_this",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/i_peter_heart_this/7c33f064d1e814ef.png",
-      "alias_of": null
-    },
-    {
       "name": "i-am-sb",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/i-am-sb/7d95ba059a510f9e.png",
       "alias_of": null
@@ -2512,6 +3617,21 @@
     {
       "name": "i-want-them-all",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/i-want-them-all/6666b0f85c13899b.jpg",
+      "alias_of": null
+    },
+    {
+      "name": "i_am_so_vegetable",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/i_am_so_vegetable/3766f8576f01e7a9.jpg",
+      "alias_of": null
+    },
+    {
+      "name": "i_laugh_you",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/i_laugh_you/29bd5cd40583fc74.png",
+      "alias_of": null
+    },
+    {
+      "name": "i_peter_heart_this",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/i_peter_heart_this/7c33f064d1e814ef.png",
       "alias_of": null
     },
     {
@@ -2615,11 +3735,6 @@
       "alias_of": null
     },
     {
-      "name": "james_bond",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/james_bond/33287f8b9e3c9df6.gif",
-      "alias_of": null
-    },
-    {
       "name": "james-jam",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/james-jam/b7b4e6043a0cf453.gif",
       "alias_of": null
@@ -2627,6 +3742,11 @@
     {
       "name": "james-pet",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/james-pet/bfa69c04f8055df1.gif",
+      "alias_of": null
+    },
+    {
+      "name": "james_bond",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/james_bond/33287f8b9e3c9df6.gif",
       "alias_of": null
     },
     {
@@ -3300,13 +4420,13 @@
       "alias_of": null
     },
     {
-      "name": "mario_luigi_dance",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/mario_luigi_dance/0e4d410ae0359153.gif",
+      "name": "mario-dance",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/mario-dance/e1d56cdf67d8c974.gif",
       "alias_of": null
     },
     {
-      "name": "mario-dance",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/mario-dance/e1d56cdf67d8c974.gif",
+      "name": "mario_luigi_dance",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/mario_luigi_dance/0e4d410ae0359153.gif",
       "alias_of": null
     },
     {
@@ -3595,13 +4715,13 @@
       "alias_of": null
     },
     {
-      "name": "naotou_dan",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/naotou_dan/de2b5a5eea628530.gif",
+      "name": "naotou1",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/naotou1/51ccc3cd3fe3ef2b.gif",
       "alias_of": null
     },
     {
-      "name": "naotou1",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/naotou1/51ccc3cd3fe3ef2b.gif",
+      "name": "naotou_dan",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/naotou_dan/de2b5a5eea628530.gif",
       "alias_of": null
     },
     {
@@ -3670,11 +4790,6 @@
       "alias_of": null
     },
     {
-      "name": "no_time_left",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/no_time_left/74716f10d27700b9.jpg",
-      "alias_of": null
-    },
-    {
       "name": "no-healthy-upstream",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/no-healthy-upstream/534883affbc5d1b7.png",
       "alias_of": null
@@ -3690,13 +4805,18 @@
       "alias_of": null
     },
     {
-      "name": "nokia_terminate_tx",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/nokia_terminate_tx/4159aa4760e34a98.jpg",
+      "name": "no_time_left",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/no_time_left/74716f10d27700b9.jpg",
       "alias_of": null
     },
     {
       "name": "nokia-arranged",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/nokia-arranged/36b058a7226be643.jpg",
+      "alias_of": null
+    },
+    {
+      "name": "nokia_terminate_tx",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/nokia_terminate_tx/4159aa4760e34a98.jpg",
       "alias_of": null
     },
     {
@@ -3950,13 +5070,13 @@
       "alias_of": null
     },
     {
-      "name": "plus_1",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/plus_1/1f40fe132d5302bb.png",
+      "name": "plus1",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/plus1/09044396b374297a.png",
       "alias_of": null
     },
     {
-      "name": "plus1",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/plus1/09044396b374297a.png",
+      "name": "plus_1",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/plus_1/1f40fe132d5302bb.png",
       "alias_of": null
     },
     {
@@ -4125,13 +5245,13 @@
       "alias_of": null
     },
     {
-      "name": "rainbow_blobpray",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/rainbow_blobpray/1324f15e5a452309.gif",
+      "name": "rainbow-cat-dance",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/rainbow-cat-dance/cea4c4f4a6e41192.gif",
       "alias_of": null
     },
     {
-      "name": "rainbow-cat-dance",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/rainbow-cat-dance/cea4c4f4a6e41192.gif",
+      "name": "rainbow_blobpray",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/rainbow_blobpray/1324f15e5a452309.gif",
       "alias_of": null
     },
     {
@@ -4220,13 +5340,13 @@
       "alias_of": null
     },
     {
-      "name": "rocket_dog",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/rocket_dog/a3ee80a9bc08978a.png",
+      "name": "rocket-launch",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/rocket-launch/ec5f0582cfbeda63.png",
       "alias_of": null
     },
     {
-      "name": "rocket-launch",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/rocket-launch/ec5f0582cfbeda63.png",
+      "name": "rocket_dog",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/rocket_dog/a3ee80a9bc08978a.png",
       "alias_of": null
     },
     {
@@ -4300,16 +5420,6 @@
       "alias_of": null
     },
     {
-      "name": "sam_p",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/sam_p/9054065392daf420.png",
-      "alias_of": null
-    },
-    {
-      "name": "sam_s",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/sam_s/198ceca6570da786.png",
-      "alias_of": null
-    },
-    {
       "name": "sam-deal-with-it",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/sam-deal-with-it/70106f41f512a577.gif",
       "alias_of": null
@@ -4337,6 +5447,16 @@
     {
       "name": "sam-slide",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/sam-slide/309e73e24ca06e04.gif",
+      "alias_of": null
+    },
+    {
+      "name": "sam_p",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/sam_p/9054065392daf420.png",
+      "alias_of": null
+    },
+    {
+      "name": "sam_s",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/sam_s/198ceca6570da786.png",
       "alias_of": null
     },
     {
@@ -4430,6 +5550,11 @@
       "alias_of": null
     },
     {
+      "name": "sherlock-pet",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/sherlock-pet/157965d5bdc3a46f.gif",
+      "alias_of": null
+    },
+    {
       "name": "sherlock_bug",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/sherlock_bug/5f5507353ad328bd.jpg",
       "alias_of": null
@@ -4457,11 +5582,6 @@
     {
       "name": "sherlock_solved",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/sherlock_solved/230fc690d9626bb2.jpg",
-      "alias_of": null
-    },
-    {
-      "name": "sherlock-pet",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/sherlock-pet/157965d5bdc3a46f.gif",
       "alias_of": null
     },
     {
@@ -4625,6 +5745,11 @@
       "alias_of": null
     },
     {
+      "name": "squirtle-cool-2",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/squirtle-cool-2/21762c79055a5a94.gif",
+      "alias_of": null
+    },
+    {
       "name": "squirtle_cool",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/squirtle_cool/e58397284339d4be.gif",
       "alias_of": null
@@ -4637,11 +5762,6 @@
     {
       "name": "squirtle_so_cool",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/squirtle_so_cool/f26e124171125767.jpg",
-      "alias_of": null
-    },
-    {
-      "name": "squirtle-cool-2",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/squirtle-cool-2/21762c79055a5a94.gif",
       "alias_of": null
     },
     {
@@ -4700,28 +5820,18 @@
       "alias_of": null
     },
     {
-      "name": "take_my_money",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/take_my_money/ab3856c37ee7d111.png",
-      "alias_of": null
-    },
-    {
       "name": "take-my-money",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/take-my-money/ae680bb0892cea22.png",
       "alias_of": null
     },
     {
+      "name": "take_my_money",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/take_my_money/ab3856c37ee7d111.png",
+      "alias_of": null
+    },
+    {
       "name": "team-deedee",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/team-deedee/694eb2b1941b7c87.png",
-      "alias_of": null
-    },
-    {
-      "name": "thank_you_corgi",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/thank_you_corgi/ee2400161492c56c.png",
-      "alias_of": null
-    },
-    {
-      "name": "thank_you_pika",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/thank_you_pika/bf01f9e9d626a223.png",
       "alias_of": null
     },
     {
@@ -4737,6 +5847,16 @@
     {
       "name": "thank-you-cat",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/thank-you-cat/ff9bf72a7d9d29fb.jpg",
+      "alias_of": null
+    },
+    {
+      "name": "thank_you_corgi",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/thank_you_corgi/ee2400161492c56c.png",
+      "alias_of": null
+    },
+    {
+      "name": "thank_you_pika",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/thank_you_pika/bf01f9e9d626a223.png",
       "alias_of": null
     },
     {
@@ -4780,11 +5900,6 @@
       "alias_of": null
     },
     {
-      "name": "this_fine_parrot",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/this_fine_parrot/41e19d9b56ecaf3c.gif",
-      "alias_of": null
-    },
-    {
       "name": "this-1",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/this-1/ce062be5c80f1581.png",
       "alias_of": null
@@ -4795,13 +5910,8 @@
       "alias_of": null
     },
     {
-      "name": "thumbs_up",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/thumbs_up/81797ff2a072ac3e.gif",
-      "alias_of": null
-    },
-    {
-      "name": "thumbs_up_parrot",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/thumbs_up_parrot/9681f180e5d066d5.gif",
+      "name": "this_fine_parrot",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/this_fine_parrot/41e19d9b56ecaf3c.gif",
       "alias_of": null
     },
     {
@@ -4812,6 +5922,16 @@
     {
       "name": "thumbs-up",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/thumbs-up/7f0e92e35cf9321d.gif",
+      "alias_of": null
+    },
+    {
+      "name": "thumbs_up",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/thumbs_up/81797ff2a072ac3e.gif",
+      "alias_of": null
+    },
+    {
+      "name": "thumbs_up_parrot",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/thumbs_up_parrot/9681f180e5d066d5.gif",
       "alias_of": null
     },
     {
@@ -5075,11 +6195,6 @@
       "alias_of": null
     },
     {
-      "name": "wallace_look_back",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/wallace_look_back/43a69679ade4441d.gif",
-      "alias_of": null
-    },
-    {
       "name": "wallace-happy",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/wallace-happy/d63e76af76c490d5.png",
       "alias_of": null
@@ -5087,6 +6202,11 @@
     {
       "name": "wallace-yeah",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/wallace-yeah/a79e9545cc12d45a.png",
+      "alias_of": null
+    },
+    {
+      "name": "wallace_look_back",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/wallace_look_back/43a69679ade4441d.gif",
       "alias_of": null
     },
     {
@@ -5160,13 +6280,13 @@
       "alias_of": null
     },
     {
-      "name": "winches_smile",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/winches_smile/fff9c2a541025dde.jpg",
+      "name": "winches-jam",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/winches-jam/86c49d3c2e579c7d.gif",
       "alias_of": null
     },
     {
-      "name": "winches-jam",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/winches-jam/86c49d3c2e579c7d.gif",
+      "name": "winches_smile",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/winches_smile/fff9c2a541025dde.jpg",
       "alias_of": null
     },
     {
@@ -5320,11 +6440,6 @@
       "alias_of": null
     },
     {
-      "name": "yes_this_me",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/yes_this_me/1ed8c58d296e2edf.png",
-      "alias_of": null
-    },
-    {
       "name": "yes-dui",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/yes-dui/966f81928ac5e0df.gif",
       "alias_of": null
@@ -5337,6 +6452,11 @@
     {
       "name": "yes2",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/yes2/2fd3547ff41da3b1.png",
+      "alias_of": null
+    },
+    {
+      "name": "yes_this_me",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/yes_this_me/1ed8c58d296e2edf.png",
       "alias_of": null
     },
     {
@@ -5370,11 +6490,6 @@
       "alias_of": null
     },
     {
-      "name": "you_are_awesome",
-      "url": "https://emoji.slack-edge.com/T011CF3CMJN/you_are_awesome/56ea4fb442853adf.jpg",
-      "alias_of": null
-    },
-    {
       "name": "you-are-my-god",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/you-are-my-god/51e9323064f5ee78.jpg",
       "alias_of": null
@@ -5387,6 +6502,11 @@
     {
       "name": "you-see",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/you-see/e782056cb69a5b64.png",
+      "alias_of": null
+    },
+    {
+      "name": "you_are_awesome",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/you_are_awesome/56ea4fb442853adf.jpg",
       "alias_of": null
     },
     {
