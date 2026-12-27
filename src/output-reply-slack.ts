@@ -1,4 +1,5 @@
 import { compareTimestamp } from "./cancellation.js";
+import { OWN_REPLY_MARKERS } from "./inbound-policy.js";
 import {
   buildPlainTextFallbackChunks,
   compileMarkdownToSlack,
@@ -7,16 +8,9 @@ import {
   type CompileOptions,
 } from "./slack-rich-text.js";
 
+export { OWN_REPLY_MARKERS };
+
 const SLACK_API_BASE = "https://slack.com/api/";
-const OWN_REPLY_MARKERS = [
-  ":xiaowin-beam_1:",
-  ":xiaowin-fly_1:",
-  ":xiaowin-bug_1:",
-  ":xiaowin-red_1:",
-  ":agent_mdi_robot_outline_muted:",
-  "win's bot",
-  ":agent_multica_muted:",
-];
 
 export class OutputReplySlackError extends Error {
   constructor(
