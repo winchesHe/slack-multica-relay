@@ -222,8 +222,18 @@ def _extract_body_directives_and_prs(raw_body):
             continue
 
         if not in_fence:
-            tokens = _SLACK_DIRECTIVE_RE.findall(line)
-            if tokens:
+            parts = re.split(r"(`+[^`]*?`+)", line)
+            matched_any = False
+            rebuilt_parts = []
+            for idx, part in enumerate(parts):
+                if idx % 2 == 1:
+                    rebuilt_parts.append(part)
+                    continue
+                tokens = _SLACK_DIRECTIVE_RE.findall(part)
+                if not tokens:
+                    rebuilt_parts.append(part)
+                    continue
+                matched_any = True
                 for token in tokens:
                     tok = token.strip()
                     m = _NOTE_DIRECTIVE_RE.fullmatch(tok)
@@ -256,7 +266,10 @@ def _extract_body_directives_and_prs(raw_body):
                         summary = _normalize_footer_note(bm.group(3), MAX_PR_SUMMARY_CHARS)
                         if branch and len(branch) <= 200:
                             directive_branches.append({"repository": repo_full, "branch": branch, "summary": summary})
-                cleaned = re.sub(r"[ \t]*<!--\s*slack-[\s\S]*?-->[ \t]*", " ", line, flags=re.IGNORECASE).strip()
+                rebuilt_parts.append(re.sub(r"[ \t]*<!--\s*slack-[\s\S]*?-->[ \t]*", " ", part, flags=re.IGNORECASE))
+
+            if matched_any:
+                cleaned = "".join(rebuilt_parts).strip()
                 if not cleaned:
                     continue
                 kept.append(cleaned)

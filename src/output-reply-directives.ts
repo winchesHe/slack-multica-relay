@@ -188,16 +188,24 @@ export function parseOutputDirectives(
     }
 
     if (!inFence) {
+      const parts = line.split(/(`+[^`]*?`+)/);
       let matchedAny = false;
-      for (const m of line.matchAll(SLACK_DIRECTIVE_COMMENT_RE)) {
-        matchedAny = true;
-        consumeDirectiveToken(m[0]);
-      }
+      const rebuilt = parts
+        .map((part, idx) => {
+          if (idx % 2 === 1) return part;
+          let localMatched = false;
+          for (const m of part.matchAll(SLACK_DIRECTIVE_COMMENT_RE)) {
+            matchedAny = true;
+            localMatched = true;
+            consumeDirectiveToken(m[0]);
+          }
+          if (!localMatched) return part;
+          return part.replace(/[ \t]*<!--\s*slack-[\s\S]*?-->[ \t]*/gi, " ");
+        })
+        .join("");
+
       if (matchedAny) {
-        const stripped = line
-          .replace(/[ \t]*<!--\s*slack-[\s\S]*?-->[ \t]*/gi, " ")
-          .replace(/[ \t]+$/g, "")
-          .trim();
+        const stripped = rebuilt.replace(/[ \t]+$/g, "").trim();
         if (!stripped) {
           continue;
         }

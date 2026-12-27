@@ -102,7 +102,7 @@ const sampleEvent: SlackThreadEvent = {
 describe("output-reply directives & footer builder", () => {
   it("parses silent, already-sent, note, PR, branch directives (with optional summaries), strips unknown slack comments, and auto-extracts body GitHub PRs", () => {
     const raw = [
-      "排查完成：**已修复（分支规则）**导致的问题，PR：[relay#132](https://github.com/winchesHe/slack-multica-relay/pull/132)、[moego#3597](https://github.com/MoeGolibrary/moego/pull/3597) 和 [cfg#118](https://github.com/MoeGolibrary/moego-multica-config/pull/118)",
+      "排查完成：**已修复（分支规则）**导致的问题，示例 `<!-- slack-footer:note 行内代码不剥离 -->`，PR：[relay#132](https://github.com/winchesHe/slack-multica-relay/pull/132)、[moego#3597](https://github.com/MoeGolibrary/moego/pull/3597) 和 [cfg#118](https://github.com/MoeGolibrary/moego-multica-config/pull/118)",
       "```html",
       "<!-- slack-reply:silent -->",
       "https://github.com/ignore/in-code/pull/999",
@@ -118,9 +118,10 @@ describe("output-reply directives & footer builder", () => {
     const parsed = parseOutputDirectives(raw);
     expect(parsed.mode).toBe("reply");
     expect(parsed.note).toBe("审完 3 个 PR 并确认分支规则");
+    expect(parsed.bodyMarkdown).toContain("`<!-- slack-footer:note 行内代码不剥离 -->`");
     expect(parsed.bodyMarkdown).toContain("<!-- slack-reply:silent -->");
     expect(parsed.bodyMarkdown).not.toContain("slack-footer:pr");
-    expect(parsed.bodyMarkdown).not.toContain("slack-footer:note");
+    expect(parsed.bodyMarkdown).not.toContain("审完 3 个 PR 并确认分支规则");
     expect(parsed.bodyMarkdown).not.toContain("slack-footer:off");
     expect(parsed.prs).toEqual([
       {
