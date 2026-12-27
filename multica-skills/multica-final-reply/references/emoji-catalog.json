@@ -3,11 +3,11 @@
     "id": "T011CF3CMJN",
     "name": "MoeGo"
   },
-  "captured_at": "2026-12-23T08:30:00.000Z",
+  "captured_at": "2026-12-27T03:10:00.000Z",
   "source_url": "https://moegoworkspace.slack.com/customize/emoji",
-  "source": "网页自定义表情目录（2026-09-09，1111 条）+ #feature-slack-reminder 增量 c- 酷安系列（2026-12-23，140 条，已逐图核验标注 pack/tier/visual）",
+  "source": "网页自定义表情目录（2026-09-09，1111 条）+ c- 酷安系列（2026-12-23，140 条）+ xiaowin 小 win 奥特曼系列（2026-12-27，40 条：24 静态 + 16 动态底栏）",
   "scope": "自定义表情；不包含 Slack 标准 Unicode 表情",
-  "count": 1251,
+  "count": 1291,
   "complete": true,
   "alias_status": "网页未提供别名指向，alias_of 为 null 表示未知，不代表没有别名",
   "disabled_names": [
@@ -6368,6 +6368,326 @@
       "name": "xiaohecailujianjianjiao",
       "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaohecailujianjianjiao/b3e2d7bc90fcdca5.jpg",
       "alias_of": null
+    },
+    {
+      "name": "xiaowin-beam_1",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-beam_1/d8ba8742e65ad5a1.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "动感光波4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-beam_2",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-beam_2/d8ba8742e65ad5a1.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "动感光波4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-beam_3",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-beam_3/d8ba8742e65ad5a1.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "动感光波4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-beam_4",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-beam_4/d8ba8742e65ad5a1.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "动感光波4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-bug_1",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-bug_1/0400579c9ef9d4e3.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "暴打Bug怪兽4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-bug_2",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-bug_2/0400579c9ef9d4e3.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "暴打Bug怪兽4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-bug_3",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-bug_3/0400579c9ef9d4e3.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "暴打Bug怪兽4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-bug_4",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-bug_4/0400579c9ef9d4e3.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "暴打Bug怪兽4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-cheer",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-cheer/711f5be308a9d8ae.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼举拳撒彩纸，加油/庆祝上线"
+    },
+    {
+      "name": "xiaowin-clap",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-clap/042240accee5ecba.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "banter",
+      "visual": "Q版奥特曼死鱼眼礼貌拍手，阴阳鼓掌/你好棒棒哦"
+    },
+    {
+      "name": "xiaowin-clown",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-clown/ebbd165448e4b519.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "playful",
+      "visual": "Q版奥特曼红鼻子彩假发小丑，小丑竟是我自己"
+    },
+    {
+      "name": "xiaowin-coffee",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-coffee/29705919997d046b.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼捧咖啡，早安/提神续命"
+    },
+    {
+      "name": "xiaowin-cry",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-cry/9123f7b24b4f1801.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "playful",
+      "visual": "Q版奥特曼卡通蓝泪瀑布，崩溃自嘲/感动抹泪"
+    },
+    {
+      "name": "xiaowin-eyebrow",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-eyebrow/e299bc342d45071a.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "banter",
+      "visual": "Q版奥特曼挑眉斜睨，怀疑/就这？"
+    },
+    {
+      "name": "xiaowin-facepalm",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-facepalm/6d5cb47641286122.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼单手捂脸叹气，认栽无语"
+    },
+    {
+      "name": "xiaowin-fly_1",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-fly_1/307b70b85243a1e9.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "光之国巡航4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-fly_2",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-fly_2/307b70b85243a1e9.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "光之国巡航4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-fly_3",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-fly_3/307b70b85243a1e9.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "光之国巡航4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-fly_4",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-fly_4/307b70b85243a1e9.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "光之国巡航4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-gotit",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-gotit/bbc6f8fd2b4f8771.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼敬礼，收到/去查"
+    },
+    {
+      "name": "xiaowin-haha",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-haha/20083dc9e4c1e56c.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼弯眼张嘴大笑"
+    },
+    {
+      "name": "xiaowin-hug",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-hug/91db1c84d91606d7.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼捧红心微笑，暖心陪伴/感谢"
+    },
+    {
+      "name": "xiaowin-laser",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-laser/355bab77785e97b0.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼发射十字光线，修PR/搞定硬活"
+    },
+    {
+      "name": "xiaowin-melon",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-melon/610b4517ee93b699.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "playful",
+      "visual": "Q版奥特曼抱大西瓜吃瓜看戏"
+    },
+    {
+      "name": "xiaowin-nice",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-nice/def123b4679816b7.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼笑眼竖大拇指，办妥/Approve/点赞"
+    },
+    {
+      "name": "xiaowin-note",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-note/2f6295e508ba6455.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼拿小本本红笔记录"
+    },
+    {
+      "name": "xiaowin-peek",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-peek/7117040f3aca35c3.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼扒边探头，暗中观察/盯进度"
+    },
+    {
+      "name": "xiaowin-red_1",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-red_1/39ac6e0a11bd6526.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "凌晨胸口闪红灯4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-red_2",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-red_2/39ac6e0a11bd6526.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "凌晨胸口闪红灯4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-red_3",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-red_3/39ac6e0a11bd6526.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "凌晨胸口闪红灯4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-red_4",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-red_4/39ac6e0a11bd6526.gif",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "footer_animation",
+      "visual": "凌晨胸口闪红灯4联动态底栏切片（勿放正文）"
+    },
+    {
+      "name": "xiaowin-shock",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-shock/106688ab3234ff3a.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼瞪大眼抱头，瞳孔地震/震惊"
+    },
+    {
+      "name": "xiaowin-shrug",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-shrug/795dd3b48d1248d6.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "playful",
+      "visual": "Q版奥特曼歪头摊手耸肩，客观受限/早就说过吧"
+    },
+    {
+      "name": "xiaowin-sideeye",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-sideeye/520cf85d3215222f.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "banter",
+      "visual": "Q版奥特曼经典翻白眼，行吧你开心就好"
+    },
+    {
+      "name": "xiaowin-sleepy",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-sleepy/b0840813ffdc3607.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼困眼飘Zzz，犯困/等后续/晚安"
+    },
+    {
+      "name": "xiaowin-smug",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-smug/6a248b9a7f2fc841.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "playful",
+      "visual": "Q版奥特曼半眯眼坏笑，小得意/冷幽默"
+    },
+    {
+      "name": "xiaowin-stop",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-stop/dbca5b276747ee3c.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼双手叫停胸口闪红灯，拦坑/风险警告/熬夜红灯"
+    },
+    {
+      "name": "xiaowin-sweat",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-sweat/931443fdf86f2dab.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼挂大蓝冷汗，擦汗/略棘手/小尴尬"
+    },
+    {
+      "name": "xiaowin-thinking",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-thinking/1c493db4c917e638.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼托下巴亮灯泡，琢磨/排查/权衡"
+    },
+    {
+      "name": "xiaowin-typing",
+      "url": "https://emoji.slack-edge.com/T011CF3CMJN/xiaowin-typing/a26265e3ba99c66a.png",
+      "alias_of": null,
+      "pack": "xiaowin",
+      "tier": "safe",
+      "visual": "Q版奥特曼狂敲笔记本，写代码/查日志/赶工"
     },
     {
       "name": "xiaoyang-flip-fast",

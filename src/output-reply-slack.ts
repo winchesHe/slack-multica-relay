@@ -9,6 +9,10 @@ import {
 
 const SLACK_API_BASE = "https://slack.com/api/";
 const OWN_REPLY_MARKERS = [
+  ":xiaowin-beam_1:",
+  ":xiaowin-fly_1:",
+  ":xiaowin-bug_1:",
+  ":xiaowin-red_1:",
   ":agent_mdi_robot_outline_muted:",
   "win's bot",
   ":agent_multica_muted:",

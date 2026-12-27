@@ -1,12 +1,16 @@
 import type { ContextBlock } from "./slack-rich-text-types.js";
 
-export const BOT_SIGNATURE_PREFIX = ":agent_mdi_robot_outline_muted: win's bot";
+export const BOT_SIGNATURE_PREFIX = "小 win";
 export const BOT_SIGNATURE_EMOJIS = [
-  ":pacman_1::pacman_2::pacman_3::pacman_4:",
-  ":longdog_1::longdog_2::longdog_3::longdog_4:",
-  ":nyan_1::nyan_2::nyan_3::nyan_4:",
+  ":xiaowin-beam_1::xiaowin-beam_2::xiaowin-beam_3::xiaowin-beam_4:",
+  ":xiaowin-fly_1::xiaowin-fly_2::xiaowin-fly_3::xiaowin-fly_4:",
+  ":xiaowin-bug_1::xiaowin-bug_2::xiaowin-bug_3::xiaowin-bug_4:",
 ] as const;
-export const BOT_SIGNATURE_FALLBACK = "win's bot";
+export const BOT_SIGNATURE_NIGHT_EMOJI =
+  ":xiaowin-red_1::xiaowin-red_2::xiaowin-red_3::xiaowin-red_4:";
+export const BOT_SIGNATURE_FALLBACK = "小 win";
+const MAX_FOOTER_NOTE_CHARS = 60;
+const MAX_AUTO_BODY_PRS = 8;
 
 export interface FooterPrRef {
   repository: string;
@@ -23,6 +27,7 @@ export interface FooterBranchRef {
 export interface ParsedOutputDirectives {
   mode: "reply" | "silent" | "already_sent";
   bodyMarkdown: string;
+  note?: string;
   prs: FooterPrRef[];
   branches: FooterBranchRef[];
 }
@@ -42,12 +47,12 @@ export interface RunLogStats {
 export interface FooterBuildInput {
   durationSeconds?: number;
   hasModel?: boolean;
-  tools?: number;
-  skills?: number;
+  note?: string;
   issueIdentifier?: string;
   issueUrl?: string;
   prs?: readonly FooterPrRef[];
   branches?: readonly FooterBranchRef[];
+  now?: Date;
   randomIndex?: (length: number) => number;
 }
 
@@ -57,14 +62,18 @@ export interface BuiltFooter {
 }
 
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
+const SLACK_DIRECTIVE_COMMENT_RE = /<!--\s*slack-[\s\S]*?-->/gi;
 const SILENT_DIRECTIVE_RE = /^<!--\s*slack-reply\s*:\s*silent\s*-->$/i;
 const ALREADY_SENT_DIRECTIVE_RE = /^<!--\s*slack-reply\s*:\s*already[-_]sent\s*-->$/i;
+const NOTE_DIRECTIVE_RE = /^<!--\s*slack-footer\s*:\s*note(?:\s+([\s\S]*?))?\s*-->$/i;
 const PR_DIRECTIVE_RE =
   /^<!--\s*slack-footer\s*:\s*pr\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#([1-9][0-9]*):([^\r\n`<>]+?)\s*-->$/i;
 const BRANCH_DIRECTIVE_RE =
   /^<!--\s*slack-footer\s*:\s*branch\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+):([^\r\n`<>]+?)\s*-->$/i;
 const GITHUB_PR_URL_RE =
   /^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)(?:\/.*)?$/i;
+const GITHUB_PR_URL_IN_TEXT_RE =
+  /https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)(?=[/?#\s<>|)\]]|$)/gi;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -74,7 +83,22 @@ function escapeMrkdwn(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-/** 从 Agent 最终输出中剥离非代码块内的控制与 Footer 指令注释。 */
+function normalizeFooterNote(raw: string | undefined): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  if (!cleaned) return undefined;
+  const chars = Array.from(cleaned);
+  return chars.length <= MAX_FOOTER_NOTE_CHARS
+    ? cleaned
+    : chars.slice(0, MAX_FOOTER_NOTE_CHARS).join("");
+}
+
+function getShanghaiHour(now: Date = new Date()): number {
+  const shanghaiMs = now.getTime() + 8 * 60 * 60 * 1000;
+  return new Date(shanghaiMs).getUTCHours();
+}
+
+/** 从 Agent 最终输出中剥离非代码块内的控制与 Footer 指令注释，并自动提取正文 GitHub PR 链接。 */
 export function parseOutputDirectives(
   rawOutput: string,
   extraPrUrl?: string,
@@ -82,8 +106,10 @@ export function parseOutputDirectives(
   const normalized = rawOutput.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   const lines = normalized.split("\n");
   const keptLines: string[] = [];
+  const nonFenceLines: string[] = [];
 
   let mode: "reply" | "silent" | "already_sent" = "reply";
+  let note: string | undefined;
   const prs: FooterPrRef[] = [];
   const seenPrUrls = new Set<string>();
   const rawBranches: FooterBranchRef[] = [];
@@ -92,8 +118,46 @@ export function parseOutputDirectives(
   let fenceChar = "";
   let fenceLen = 0;
 
+  const consumeDirectiveToken = (token: string): void => {
+    if (SILENT_DIRECTIVE_RE.test(token)) {
+      mode = "silent";
+      return;
+    }
+    if (ALREADY_SENT_DIRECTIVE_RE.test(token)) {
+      if (mode !== "silent") mode = "already_sent";
+      return;
+    }
+    const noteMatch = NOTE_DIRECTIVE_RE.exec(token);
+    if (noteMatch) {
+      const parsedNote = normalizeFooterNote(noteMatch[1]);
+      if (parsedNote) note = parsedNote;
+      return;
+    }
+    const prMatch = PR_DIRECTIVE_RE.exec(token);
+    if (prMatch) {
+      const repository = prMatch[1]!;
+      const number = Number.parseInt(prMatch[2]!, 10);
+      const branch = prMatch[3]!.trim();
+      if (branch && branch.length <= 200) {
+        const url = `https://github.com/${repository}/pull/${number}`;
+        if (!seenPrUrls.has(url)) {
+          seenPrUrls.add(url);
+          prs.push({ repository, number, branch, url });
+        }
+      }
+      return;
+    }
+    const branchMatch = BRANCH_DIRECTIVE_RE.exec(token);
+    if (branchMatch) {
+      const repository = branchMatch[1]!;
+      const branch = branchMatch[2]!.trim();
+      if (branch && branch.length <= 200) {
+        rawBranches.push({ repository, branch });
+      }
+    }
+  };
+
   for (const line of lines) {
-    const trimmed = line.trim();
     const fenceMatch = FENCE_RE.exec(line);
     if (fenceMatch) {
       const marker = fenceMatch[1]!;
@@ -115,37 +179,24 @@ export function parseOutputDirectives(
     }
 
     if (!inFence) {
-      if (SILENT_DIRECTIVE_RE.test(trimmed)) {
-        mode = "silent";
-        continue;
+      let matchedAny = false;
+      for (const m of line.matchAll(SLACK_DIRECTIVE_COMMENT_RE)) {
+        matchedAny = true;
+        consumeDirectiveToken(m[0]);
       }
-      if (ALREADY_SENT_DIRECTIVE_RE.test(trimmed)) {
-        if (mode !== "silent") mode = "already_sent";
-        continue;
-      }
-      const prMatch = PR_DIRECTIVE_RE.exec(trimmed);
-      if (prMatch) {
-        const repository = prMatch[1]!;
-        const number = Number.parseInt(prMatch[2]!, 10);
-        const branch = prMatch[3]!.trim();
-        if (branch && branch.length <= 200) {
-          const url = `https://github.com/${repository}/pull/${number}`;
-          if (!seenPrUrls.has(url)) {
-            seenPrUrls.add(url);
-            prs.push({ repository, number, branch, url });
-          }
+      if (matchedAny) {
+        const stripped = line
+          .replace(/[ \t]*<!--\s*slack-[\s\S]*?-->[ \t]*/gi, " ")
+          .replace(/[ \t]+$/g, "")
+          .trim();
+        if (!stripped) {
+          continue;
         }
+        keptLines.push(stripped);
+        nonFenceLines.push(stripped);
         continue;
       }
-      const branchMatch = BRANCH_DIRECTIVE_RE.exec(trimmed);
-      if (branchMatch) {
-        const repository = branchMatch[1]!;
-        const branch = branchMatch[2]!.trim();
-        if (branch && branch.length <= 200) {
-          rawBranches.push({ repository, branch });
-        }
-        continue;
-      }
+      nonFenceLines.push(line);
     }
 
     keptLines.push(line);
@@ -164,6 +215,19 @@ export function parseOutputDirectives(
     }
   }
 
+  // 与小 win 一致：自动从非代码块正文中提取 GitHub PR 链接补充到底部 GitHub Footer（去重且保留显式 branch）。
+  let autoAdded = 0;
+  for (const m of nonFenceLines.join("\n").matchAll(GITHUB_PR_URL_IN_TEXT_RE)) {
+    if (autoAdded >= MAX_AUTO_BODY_PRS) break;
+    const repository = m[1]!;
+    const number = Number.parseInt(m[2]!, 10);
+    const url = `https://github.com/${repository}/pull/${number}`;
+    if (seenPrUrls.has(url)) continue;
+    seenPrUrls.add(url);
+    prs.push({ repository, number, url });
+    autoAdded += 1;
+  }
+
   const seenBranchKeys = new Set(
     prs.filter((p) => p.branch).map((p) => `${p.repository}:${p.branch}`),
   );
@@ -178,6 +242,7 @@ export function parseOutputDirectives(
   return {
     mode,
     bodyMarkdown: keptLines.join("\n").trim(),
+    ...(note ? { note } : {}),
     prs,
     branches,
   };
@@ -226,25 +291,27 @@ export function buildOutputReplyFooter(input: FooterBuildInput): BuiltFooter {
   }
 
   if (input.hasModel !== false) {
-    const pickIdx = input.randomIndex
-      ? input.randomIndex(BOT_SIGNATURE_EMOJIS.length)
-      : Math.floor(Math.random() * BOT_SIGNATURE_EMOJIS.length);
-    const emoji =
-      BOT_SIGNATURE_EMOJIS[
-        Math.abs(pickIdx) % BOT_SIGNATURE_EMOJIS.length
-      ]!;
+    const hour = getShanghaiHour(input.now);
+    let emoji: string;
+    if (hour >= 0 && hour < 5) {
+      emoji = BOT_SIGNATURE_NIGHT_EMOJI;
+    } else {
+      const pickIdx = input.randomIndex
+        ? input.randomIndex(BOT_SIGNATURE_EMOJIS.length)
+        : Math.floor(Math.random() * BOT_SIGNATURE_EMOJIS.length);
+      emoji =
+        BOT_SIGNATURE_EMOJIS[
+          Math.abs(pickIdx) % BOT_SIGNATURE_EMOJIS.length
+        ]!;
+    }
     mrkdwnParts.push(`${BOT_SIGNATURE_PREFIX} ${emoji}`);
     fallbackParts.push(BOT_SIGNATURE_FALLBACK);
   }
 
-  if (typeof input.tools === "number" && Number.isInteger(input.tools) && input.tools > 0) {
-    mrkdwnParts.push(`:agent_tool: ${input.tools} tools`);
-    fallbackParts.push(`${input.tools} tools`);
-  }
-
-  if (typeof input.skills === "number" && Number.isInteger(input.skills) && input.skills > 0) {
-    mrkdwnParts.push(`:agent_skill: ${input.skills} skills`);
-    fallbackParts.push(`${input.skills} skills`);
+  const cleanNote = normalizeFooterNote(input.note);
+  if (cleanNote) {
+    mrkdwnParts.push(escapeMrkdwn(cleanNote));
+    fallbackParts.push(cleanNote);
   }
 
   if (input.issueIdentifier && input.issueUrl) {

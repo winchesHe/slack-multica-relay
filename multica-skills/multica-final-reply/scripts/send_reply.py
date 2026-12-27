@@ -2,6 +2,7 @@
 """一键采集运行统计、组装 Slack Markdown Block + Footer + Fallback 并通过 slack Skill 发送。"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -18,16 +19,33 @@ if str(SCRIPT_DIR) not in sys.path:
 import run_context  # noqa: E402
 
 MAX_MARKDOWN_CHARS = 12000
-BOT_SIGNATURE_PREFIX = ":agent_mdi_robot_outline_muted: win's bot"
+MAX_FOOTER_NOTE_CHARS = 60
+MAX_AUTO_BODY_PRS = 8
+BOT_SIGNATURE_PREFIX = "小 win"
 BOT_SIGNATURE_EMOJIS = (
-    ":pacman_1::pacman_2::pacman_3::pacman_4:",
-    ":longdog_1::longdog_2::longdog_3::longdog_4:",
-    ":nyan_1::nyan_2::nyan_3::nyan_4:",
+    ":xiaowin-beam_1::xiaowin-beam_2::xiaowin-beam_3::xiaowin-beam_4:",
+    ":xiaowin-fly_1::xiaowin-fly_2::xiaowin-fly_3::xiaowin-fly_4:",
+    ":xiaowin-bug_1::xiaowin-bug_2::xiaowin-bug_3::xiaowin-bug_4:",
 )
-BOT_SIGNATURE_FALLBACK = "win's bot"
+BOT_SIGNATURE_NIGHT_EMOJI = ":xiaowin-red_1::xiaowin-red_2::xiaowin-red_3::xiaowin-red_4:"
+BOT_SIGNATURE_FALLBACK = "小 win"
 DEFAULT_MENTION_USER_ID = "U06GM8PAFEX"
 DEFAULT_CLEAR_REACTION_EMOJI = "lark_onesecond"
-_OWN_REPLY_MARKERS = ("win's bot", ":agent_multica_muted:", ":agent_mdi_robot_outline_muted:")
+_OWN_REPLY_MARKERS = (
+    ":xiaowin-beam_1:",
+    ":xiaowin-fly_1:",
+    ":xiaowin-bug_1:",
+    ":xiaowin-red_1:",
+    "win's bot",
+    ":agent_multica_muted:",
+    ":agent_mdi_robot_outline_muted:",
+)
+_SLACK_DIRECTIVE_RE = re.compile(r"<!--\s*slack-[\s\S]*?-->", re.IGNORECASE)
+_NOTE_DIRECTIVE_RE = re.compile(r"^<!--\s*slack-footer\s*:\s*note(?:\s+([\s\S]*?))?\s*-->$", re.IGNORECASE)
+_GITHUB_PR_URL_IN_TEXT_RE = re.compile(
+    r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pull/([1-9][0-9]*)(?=[/?#\s<>|)\]]|$)",
+    re.IGNORECASE,
+)
 _CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
 _TS_RE = re.compile(r"^\d+\.\d{1,6}$")
 _USER_ID_RE = re.compile(r"^[UW][A-Z0-9]+$")
@@ -153,7 +171,84 @@ def parse_pr_specs(pr_specs, branch_specs):
     return prs, branches
 
 
-def build_footer(summary, prs, branches):
+def _normalize_footer_note(raw):
+    if not isinstance(raw, str):
+        return None
+    cleaned = re.sub(r"\s+", " ", raw).strip()
+    if not cleaned:
+        return None
+    return cleaned[:MAX_FOOTER_NOTE_CHARS]
+
+
+def _extract_body_directives_and_prs(raw_body):
+    """剥离非代码块内的 <!-- slack-... --> 指令注释，提取 note 并自动提取正文 GitHub PR 链接。"""
+    lines = raw_body.replace("\r\n", "\n").split("\n")
+    kept = []
+    non_fence = []
+    note = None
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+
+    for line in lines:
+        stripped = line.lstrip()
+        fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fence_match:
+            marker = fence_match.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif marker[0] == fence_char and len(marker) >= fence_len and stripped[len(marker):].strip() == "":
+                in_fence = False
+                fence_char = ""
+                fence_len = 0
+            kept.append(line)
+            continue
+
+        if not in_fence:
+            tokens = _SLACK_DIRECTIVE_RE.findall(line)
+            if tokens:
+                for token in tokens:
+                    m = _NOTE_DIRECTIVE_RE.fullmatch(token.strip())
+                    if m:
+                        parsed = _normalize_footer_note(m.group(1))
+                        if parsed:
+                            note = parsed
+                cleaned = re.sub(r"[ \t]*<!--\s*slack-[\s\S]*?-->[ \t]*", " ", line, flags=re.IGNORECASE).strip()
+                if not cleaned:
+                    continue
+                kept.append(cleaned)
+                non_fence.append(cleaned)
+                continue
+            non_fence.append(line)
+        kept.append(line)
+
+    auto_prs = []
+    seen = set()
+    for m in _GITHUB_PR_URL_IN_TEXT_RE.finditer("\n".join(non_fence)):
+        if len(auto_prs) >= MAX_AUTO_BODY_PRS:
+            break
+        repo_full = m.group(1)
+        number = int(m.group(2))
+        url = f"https://github.com/{repo_full}/pull/{number}"
+        if url in seen:
+            continue
+        seen.add(url)
+        auto_prs.append({"repository": repo_full, "number": number, "branch": None, "url": url})
+
+    return "\n".join(kept).strip(), note, auto_prs
+
+
+def _select_signature_emoji(now=None):
+    shanghai_tz = timezone(timedelta(hours=8))
+    dt = now.astimezone(shanghai_tz) if isinstance(now, datetime) else datetime.now(shanghai_tz)
+    if 0 <= dt.hour < 5:
+        return BOT_SIGNATURE_NIGHT_EMOJI
+    return random.choice(BOT_SIGNATURE_EMOJIS)
+
+
+def build_footer(summary, prs, branches, note=None, now=None):
     context_blocks = []
     fallback_lines = []
 
@@ -168,18 +263,13 @@ def build_footer(summary, prs, branches):
 
     model = stats.get("model")
     if isinstance(model, str) and model:
-        mrkdwn_parts.append(f"{BOT_SIGNATURE_PREFIX} {random.choice(BOT_SIGNATURE_EMOJIS)}")
+        mrkdwn_parts.append(f"{BOT_SIGNATURE_PREFIX} {_select_signature_emoji(now)}")
         fallback_parts.append(BOT_SIGNATURE_FALLBACK)
 
-    tools = stats.get("tools")
-    if isinstance(tools, int) and not isinstance(tools, bool) and tools > 0:
-        mrkdwn_parts.append(f":agent_tool: {tools} tools")
-        fallback_parts.append(f"{tools} tools")
-
-    skills = stats.get("skills")
-    if isinstance(skills, int) and not isinstance(skills, bool) and skills > 0:
-        mrkdwn_parts.append(f":agent_skill: {skills} skills")
-        fallback_parts.append(f"{skills} skills")
+    clean_note = _normalize_footer_note(note)
+    if clean_note:
+        mrkdwn_parts.append(_escape_mrkdwn(clean_note))
+        fallback_parts.append(clean_note)
 
     issue_id = (summary or {}).get("issue_identifier")
     issue_url = (summary or {}).get("issue_url")
@@ -196,15 +286,26 @@ def build_footer(summary, prs, branches):
 
     for pr in prs:
         repo_short = pr["repository"].split("/", 1)[1]
-        branch_esc = _escape_mrkdwn(pr["branch"])
-        context_blocks.append({
-            "type": "context",
-            "elements": [{
-                "type": "mrkdwn",
-                "text": f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · `{branch_esc}` · <{pr['url']}|PR #{pr['number']}>",
-            }],
-        })
-        fallback_lines.append(f"{repo_short} · {pr['branch']} · PR #{pr['number']} {pr['url']}")
+        branch = pr.get("branch")
+        if branch:
+            branch_esc = _escape_mrkdwn(branch)
+            context_blocks.append({
+                "type": "context",
+                "elements": [{
+                    "type": "mrkdwn",
+                    "text": f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · `{branch_esc}` · <{pr['url']}|PR #{pr['number']}>",
+                }],
+            })
+            fallback_lines.append(f"{repo_short} · {branch} · PR #{pr['number']} {pr['url']}")
+        else:
+            context_blocks.append({
+                "type": "context",
+                "elements": [{
+                    "type": "mrkdwn",
+                    "text": f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · <{pr['url']}|PR #{pr['number']}>",
+                }],
+            })
+            fallback_lines.append(f"{repo_short} · PR #{pr['number']} {pr['url']}")
 
     for item in branches:
         repo_short = item["repository"].split("/", 1)[1]
@@ -221,9 +322,17 @@ def build_footer(summary, prs, branches):
     return context_blocks, fallback_lines
 
 
-def build_payload(body_markdown, summary, prs, branches):
-    normalized = prepare_markdown_body(body_markdown)
-    footer_blocks, fallback_footer = build_footer(summary, prs, branches)
+def build_payload(body_markdown, summary, prs, branches, note=None, now=None):
+    cleaned_body, parsed_note, auto_prs = _extract_body_directives_and_prs(body_markdown)
+    normalized = prepare_markdown_body(cleaned_body)
+    merged_prs = list(prs or [])
+    seen_urls = {p["url"] for p in merged_prs}
+    for pr in auto_prs:
+        if pr["url"] not in seen_urls:
+            seen_urls.add(pr["url"])
+            merged_prs.append(pr)
+    effective_note = note if note is not None else parsed_note
+    footer_blocks, fallback_footer = build_footer(summary, merged_prs, branches, note=effective_note, now=now)
     blocks = [{"type": "markdown", "text": normalized}, *footer_blocks]
     fallback = normalized
     if fallback_footer:
@@ -480,6 +589,7 @@ def main(argv=None):
     parser.add_argument("--app-url", default=None, help="Multica 网页根地址（默认读 FINAL_REPLY_APP_URL）")
     parser.add_argument("--pr", action="append", default=[], help="成果 PR，格式 owner/repo#编号:分支，可重复")
     parser.add_argument("--branch", action="append", default=[], help="无 PR 的成果分支，格式 owner/repo:分支，可重复")
+    parser.add_argument("--note", default=None, help="底部 10-20 字大白话内容简述（也可在正文末尾用 <!-- slack-footer:note ... -->）")
     parser.add_argument("--slack-script", default=None, help="显式指定 slack.py 路径")
     parser.add_argument("--mention-mode", choices=("resolve", "literal"), default=None)
     parser.add_argument("--allow-broadcast", action="store_true")
@@ -578,7 +688,7 @@ def main(argv=None):
             }, ensure_ascii=False))
             return 3
 
-        blocks, fallback = build_payload(raw_body, summary, prs, branches)
+        blocks, fallback = build_payload(raw_body, summary, prs, branches, note=args.note)
     except SendReplyError as exc:
         print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False))
         return 1
