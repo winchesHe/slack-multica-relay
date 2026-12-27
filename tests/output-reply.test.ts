@@ -190,10 +190,10 @@ describe("output-reply directives & footer builder", () => {
       `:agent_time: 1分35秒 · 小 win :xiaowin-bug_1::xiaowin-bug_2::xiaowin-bug_3::xiaowin-bug_4: · 审完 4 个 PR 全部 Approve · :agent_multica_muted: <https://multica.devops.moego.dev/grm/issues/${ISSUE_ID}|GRM-2360>`,
     );
     expect(builtDay.contextBlocks[1]!.elements[0]!.text).toBe(
-      ":agent_mdi_github: slack-multica-relay · `feat/output-as-reply` · <https://github.com/winchesHe/slack-multica-relay/pull/132|PR #132> · 新建 PR，补齐单测",
+      ":agent_mdi_github: slack-multica-relay · `feat/output-as-reply` · 新建 PR，补齐单测 · <https://github.com/winchesHe/slack-multica-relay/pull/132|PR #132>",
     );
     expect(builtDay.contextBlocks[2]!.elements[0]!.text).toBe(
-      ":agent_mdi_github: moego · <https://github.com/MoeGolibrary/moego/pull/3597|PR #3597> · 已 Approve",
+      ":agent_mdi_github: moego · 已 Approve · <https://github.com/MoeGolibrary/moego/pull/3597|PR #3597>",
     );
     expect(builtDay.contextBlocks[3]!.elements[0]!.text).toBe(
       ":agent_mdi_github: other · `chore/extra` · 推送修复提交",

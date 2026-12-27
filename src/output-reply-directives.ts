@@ -355,12 +355,12 @@ export function buildOutputReplyFooter(input: FooterBuildInput): BuiltFooter {
       mrkdwnPartsPr.push(`\`${escapeMrkdwn(pr.branch)}\``);
       fallbackPartsPr.push(pr.branch);
     }
-    mrkdwnPartsPr.push(`<${pr.url}|PR #${pr.number}>`);
-    fallbackPartsPr.push(`PR #${pr.number}`);
     if (summary) {
       mrkdwnPartsPr.push(escapeMrkdwn(summary));
       fallbackPartsPr.push(summary);
     }
+    mrkdwnPartsPr.push(`<${pr.url}|PR #${pr.number}>`);
+    fallbackPartsPr.push(`PR #${pr.number}`);
     contextBlocks.push({
       type: "context",
       elements: [{ type: "mrkdwn", text: mrkdwnPartsPr.join(" · ") }],

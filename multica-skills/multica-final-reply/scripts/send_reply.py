@@ -349,11 +349,11 @@ def build_footer(summary, prs, branches, note=None, now=None):
         if branch:
             mrkdwn_pr.append(f"`{_escape_mrkdwn(branch)}`")
             fallback_pr.append(branch)
-        mrkdwn_pr.append(f"<{pr['url']}|PR #{pr['number']}>")
-        fallback_pr.append(f"PR #{pr['number']}")
         if summary:
             mrkdwn_pr.append(_escape_mrkdwn(summary))
             fallback_pr.append(summary)
+        mrkdwn_pr.append(f"<{pr['url']}|PR #{pr['number']}>")
+        fallback_pr.append(f"PR #{pr['number']}")
         context_blocks.append({
             "type": "context",
             "elements": [{"type": "mrkdwn", "text": " · ".join(mrkdwn_pr)}],
