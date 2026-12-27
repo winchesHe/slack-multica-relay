@@ -11,6 +11,8 @@ export interface RelayConfig extends ApiConfig {
   teamId: string;
   targetUserIds: Set<string>;
   targetSubteamIds: Set<string>;
+  forwardSecret?: string;
+  forwardedTargetUserIds: Set<string>;
   controlUserIds: Set<string>;
   cancelKeywords: Set<string>;
   allowEditMentionWake: boolean;
@@ -43,6 +45,8 @@ export function loadRelayConfig(
   const targetSubteamIds = ids(env.SLACK_TARGET_SUBTEAM_IDS);
   if (!targetUserIds.size && !targetSubteamIds.size)
     throw new Error("missing_mention_target");
+  const forwardSecret = env.XIAOWIN_RELAY_FORWARD_SECRET?.trim() || undefined;
+  const forwardedTargetUserIds = ids(env.SLACK_FORWARDED_TARGET_USER_IDS);
   const controlUserIds = env.SLACK_CONTROL_USER_IDS?.trim()
     ? ids(env.SLACK_CONTROL_USER_IDS)
     : targetUserIds;
@@ -67,6 +71,8 @@ export function loadRelayConfig(
     blockedSenderIds,
     targetUserIds,
     targetSubteamIds,
+    forwardSecret,
+    forwardedTargetUserIds,
     controlUserIds,
     cancelKeywords: cancelKeywords(env.SLACK_CANCEL_KEYWORDS),
     allowEditMentionWake,
