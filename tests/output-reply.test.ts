@@ -100,44 +100,63 @@ const sampleEvent: SlackThreadEvent = {
 };
 
 describe("output-reply directives & footer builder", () => {
-  it("parses silent, already-sent, PR, and branch directives outside code fences", () => {
+  it("parses silent, already-sent, note, PR, branch directives (with optional summaries), strips unknown slack comments, and auto-extracts body GitHub PRs", () => {
     const raw = [
-      "排查完成：**已修复（分支规则）**导致的问题，PR：https://github.com/winchesHe/slack-multica-relay/pull/132",
+      "排查完成：**已修复（分支规则）**导致的问题，示例 `<!-- slack-footer:note 行内代码不剥离 -->`，PR：[relay#132](https://github.com/winchesHe/slack-multica-relay/pull/132)、[moego#3597](https://github.com/MoeGolibrary/moego/pull/3597) 和 [cfg#118](https://github.com/MoeGolibrary/moego-multica-config/pull/118)",
       "```html",
       "<!-- slack-reply:silent -->",
+      "https://github.com/ignore/in-code/pull/999",
       "```",
-      "<!-- slack-footer:pr winchesHe/slack-multica-relay#132:feat/output-as-reply -->",
+      "<!-- slack-footer:note 审完 3 个 PR 并确认分支规则 -->",
+      "<!-- slack-footer:off -->",
+      "<!-- slack-footer:pr winchesHe/slack-multica-relay#132:feat/output-as-reply | 新建 PR，补齐单测 -->",
+      "<!-- slack-footer:pr MoeGolibrary/moego#3597 | 已 Approve，锁序一致 -->",
       "<!-- slack-footer:branch winchesHe/slack-multica-relay:feat/output-as-reply -->",
-      "<!-- slack-footer:branch winchesHe/other:chore/extra -->",
+      "<!-- slack-footer:branch winchesHe/other:chore/extra | 推送修复提交 -->",
     ].join("\n");
 
     const parsed = parseOutputDirectives(raw);
     expect(parsed.mode).toBe("reply");
+    expect(parsed.note).toBe("审完 3 个 PR 并确认分支规则");
+    expect(parsed.bodyMarkdown).toContain("`<!-- slack-footer:note 行内代码不剥离 -->`");
     expect(parsed.bodyMarkdown).toContain("<!-- slack-reply:silent -->");
     expect(parsed.bodyMarkdown).not.toContain("slack-footer:pr");
+    expect(parsed.bodyMarkdown).not.toContain("审完 3 个 PR 并确认分支规则");
+    expect(parsed.bodyMarkdown).not.toContain("slack-footer:off");
     expect(parsed.prs).toEqual([
       {
         repository: "winchesHe/slack-multica-relay",
         number: 132,
         branch: "feat/output-as-reply",
+        summary: "新建 PR，补齐单测",
         url: "https://github.com/winchesHe/slack-multica-relay/pull/132",
       },
+      {
+        repository: "MoeGolibrary/moego",
+        number: 3597,
+        summary: "已 Approve，锁序一致",
+        url: "https://github.com/MoeGolibrary/moego/pull/3597",
+      },
+      {
+        repository: "MoeGolibrary/moego-multica-config",
+        number: 118,
+        url: "https://github.com/MoeGolibrary/moego-multica-config/pull/118",
+      },
     ]);
-    // 同 repo 同 branch 已被 PR 去重，保留独立分支
+    // 同 repo 同 branch 已被 PR 去重，保留独立分支与动作简述
     expect(parsed.branches).toEqual([
-      { repository: "winchesHe/other", branch: "chore/extra" },
+      { repository: "winchesHe/other", branch: "chore/extra", summary: "推送修复提交" },
     ]);
 
     const silent = parseOutputDirectives("内部记录：已静默\n<!-- slack-reply:silent -->");
     expect(silent.mode).toBe("silent");
   });
 
-  it("builds footer matching footer-display.md contract with randomized bot animation", () => {
-    const built = buildOutputReplyFooter({
+  it("builds xiaowin footer with daytime/night animation, plain note, Multica link, and GitHub PRs with optional action summary", () => {
+    const builtDay = buildOutputReplyFooter({
       durationSeconds: 95,
       hasModel: true,
-      tools: 6,
-      skills: 2,
+      note: "审完 4 个 PR 全部 Approve",
       issueIdentifier: "GRM-2360",
       issueUrl: `https://multica.devops.moego.dev/grm/issues/${ISSUE_ID}`,
       prs: [
@@ -145,21 +164,52 @@ describe("output-reply directives & footer builder", () => {
           repository: "winchesHe/slack-multica-relay",
           number: 132,
           branch: "feat/output-as-reply",
+          summary: "新建 PR，补齐单测",
           url: "https://github.com/winchesHe/slack-multica-relay/pull/132",
         },
+        {
+          repository: "MoeGolibrary/moego",
+          number: 3597,
+          summary: "已 Approve",
+          url: "https://github.com/MoeGolibrary/moego/pull/3597",
+        },
       ],
+      branches: [
+        {
+          repository: "winchesHe/other",
+          branch: "chore/extra",
+          summary: "推送修复提交",
+        },
+      ],
+      now: new Date("2026-12-27T11:00:00+08:00"),
       randomIndex: () => 2,
     });
 
-    expect(built.contextBlocks).toHaveLength(2);
-    expect(built.contextBlocks[0]!.elements[0]!.text).toBe(
-      `:agent_time: 1分35秒 · :agent_mdi_robot_outline_muted: win's bot :nyan_1::nyan_2::nyan_3::nyan_4: · :agent_tool: 6 tools · :agent_skill: 2 skills · :agent_multica_muted: <https://multica.devops.moego.dev/grm/issues/${ISSUE_ID}|GRM-2360>`,
+    expect(builtDay.contextBlocks).toHaveLength(4);
+    expect(builtDay.contextBlocks[0]!.elements[0]!.text).toBe(
+      `:agent_time: 1分35秒 · 小 win :xiaowin-bug_1::xiaowin-bug_2::xiaowin-bug_3::xiaowin-bug_4: · 审完 4 个 PR 全部 Approve · :agent_multica_muted: <https://multica.devops.moego.dev/grm/issues/${ISSUE_ID}|GRM-2360>`,
     );
-    expect(built.contextBlocks[1]!.elements[0]!.text).toBe(
-      ":agent_mdi_github: slack-multica-relay · `feat/output-as-reply` · <https://github.com/winchesHe/slack-multica-relay/pull/132|PR #132>",
+    expect(builtDay.contextBlocks[1]!.elements[0]!.text).toBe(
+      ":agent_mdi_github: slack-multica-relay · `feat/output-as-reply` · 新建 PR，补齐单测 · <https://github.com/winchesHe/slack-multica-relay/pull/132|PR #132>",
     );
-    expect(built.fallbackLines[0]).toBe(
-      `耗时 1分35秒 · win's bot · 6 tools · 2 skills · GRM-2360 https://multica.devops.moego.dev/grm/issues/${ISSUE_ID}`,
+    expect(builtDay.contextBlocks[2]!.elements[0]!.text).toBe(
+      ":agent_mdi_github: moego · 已 Approve · <https://github.com/MoeGolibrary/moego/pull/3597|PR #3597>",
+    );
+    expect(builtDay.contextBlocks[3]!.elements[0]!.text).toBe(
+      ":agent_mdi_github: other · `chore/extra` · 推送修复提交",
+    );
+    expect(builtDay.fallbackLines[0]).toBe(
+      `耗时 1分35秒 · 小 win · 审完 4 个 PR 全部 Approve · GRM-2360 https://multica.devops.moego.dev/grm/issues/${ISSUE_ID}`,
+    );
+
+    const builtNight = buildOutputReplyFooter({
+      durationSeconds: 12,
+      hasModel: true,
+      now: new Date("2026-12-27T02:15:00+08:00"),
+      randomIndex: () => 0,
+    });
+    expect(builtNight.contextBlocks[0]!.elements[0]!.text).toBe(
+      ":agent_time: 12秒 · 小 win :xiaowin-red_1::xiaowin-red_2::xiaowin-red_3::xiaowin-red_4:",
     );
   });
 
@@ -542,11 +592,11 @@ describe("processOutputReply delivery, dedup, silent, failure cleanup & fallback
     expect(res.degradedToPlainText).toBe(true);
     expect(res.messageTs).toBe("1796200050.000099");
     expect(h.postedBodies).toHaveLength(2);
-    // 第二次降级发送不带 blocks，且广播已中和、file:// 已清洗、保留 Footer
+    // 第二次降级发送不带 blocks，且广播已中和、file:// 已清洗、保留小 win Footer
     expect(h.postedBodies[1]!.blocks).toBeUndefined();
     expect(String(h.postedBodies[1]!.text)).toContain("@\u200Bchannel");
     expect(String(h.postedBodies[1]!.text)).not.toContain("file://");
-    expect(String(h.postedBodies[1]!.text)).toContain("win's bot");
+    expect(String(h.postedBodies[1]!.text)).toContain("小 win");
   });
 
   it("releases attempt lock when run is not terminal yet so retry can succeed", async () => {

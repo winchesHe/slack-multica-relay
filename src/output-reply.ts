@@ -287,7 +287,7 @@ export async function processOutputReply(
   config: OutputReplyConfig,
   store: ThreadStore,
   fetchImpl: typeof fetch = fetch,
-  options: { randomIndex?: (length: number) => number } = {},
+  options: { randomIndex?: (length: number) => number; now?: Date } = {},
 ): Promise<OutputReplyProcessResult> {
   const key = outputReplyKey(config, ref);
   const doneRaw = await store.get(key + ":done");
@@ -449,12 +449,12 @@ export async function processOutputReply(
   const footer = buildOutputReplyFooter({
     durationSeconds: computeDurationSeconds(run.started_at, run.completed_at),
     hasModel: true,
-    tools: logStats.tools,
-    skills: logStats.skills,
+    note: directives.note,
     issueIdentifier,
     issueUrl,
     prs: directives.prs,
     branches: directives.branches,
+    now: options.now,
     randomIndex: options.randomIndex,
   });
 

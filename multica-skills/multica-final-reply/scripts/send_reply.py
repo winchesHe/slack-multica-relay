@@ -2,6 +2,7 @@
 """一键采集运行统计、组装 Slack Markdown Block + Footer + Fallback 并通过 slack Skill 发送。"""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -18,22 +19,48 @@ if str(SCRIPT_DIR) not in sys.path:
 import run_context  # noqa: E402
 
 MAX_MARKDOWN_CHARS = 12000
-BOT_SIGNATURE_PREFIX = ":agent_mdi_robot_outline_muted: win's bot"
+MAX_FOOTER_NOTE_CHARS = 60
+MAX_PR_SUMMARY_CHARS = 40
+MAX_AUTO_BODY_PRS = 8
+BOT_SIGNATURE_PREFIX = "小 win"
 BOT_SIGNATURE_EMOJIS = (
-    ":pacman_1::pacman_2::pacman_3::pacman_4:",
-    ":longdog_1::longdog_2::longdog_3::longdog_4:",
-    ":nyan_1::nyan_2::nyan_3::nyan_4:",
+    ":xiaowin-beam_1::xiaowin-beam_2::xiaowin-beam_3::xiaowin-beam_4:",
+    ":xiaowin-fly_1::xiaowin-fly_2::xiaowin-fly_3::xiaowin-fly_4:",
+    ":xiaowin-bug_1::xiaowin-bug_2::xiaowin-bug_3::xiaowin-bug_4:",
 )
-BOT_SIGNATURE_FALLBACK = "win's bot"
+BOT_SIGNATURE_NIGHT_EMOJI = ":xiaowin-red_1::xiaowin-red_2::xiaowin-red_3::xiaowin-red_4:"
+BOT_SIGNATURE_FALLBACK = "小 win"
 DEFAULT_MENTION_USER_ID = "U06GM8PAFEX"
 DEFAULT_CLEAR_REACTION_EMOJI = "lark_onesecond"
-_OWN_REPLY_MARKERS = ("win's bot", ":agent_multica_muted:", ":agent_mdi_robot_outline_muted:")
+_OWN_REPLY_MARKERS = (
+    ":xiaowin-beam_1:",
+    ":xiaowin-fly_1:",
+    ":xiaowin-bug_1:",
+    ":xiaowin-red_1:",
+    "win's bot",
+    ":agent_multica_muted:",
+    ":agent_mdi_robot_outline_muted:",
+)
+_SLACK_DIRECTIVE_RE = re.compile(r"<!--\s*slack-[\s\S]*?-->", re.IGNORECASE)
+_NOTE_DIRECTIVE_RE = re.compile(r"^<!--\s*slack-footer\s*:\s*note(?:\s+([\s\S]*?))?\s*-->$", re.IGNORECASE)
+_PR_DIRECTIVE_RE = re.compile(
+    r"^<!--\s*slack-footer\s*:\s*pr\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*)(?::([^\r\n`<>|]+?))?(?:\s*\|\s*([^\r\n]+?))?\s*-->$",
+    re.IGNORECASE,
+)
+_BRANCH_DIRECTIVE_RE = re.compile(
+    r"^<!--\s*slack-footer\s*:\s*branch\s+([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+):([^\r\n`<>|]+?)(?:\s*\|\s*([^\r\n]+?))?\s*-->$",
+    re.IGNORECASE,
+)
+_GITHUB_PR_URL_IN_TEXT_RE = re.compile(
+    r"https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pull/([1-9][0-9]*)(?=[/?#\s<>|)\]]|$)",
+    re.IGNORECASE,
+)
 _CHANNEL_RE = re.compile(r"^[CDG][A-Z0-9]+$")
 _TS_RE = re.compile(r"^\d+\.\d{1,6}$")
 _USER_ID_RE = re.compile(r"^[UW][A-Z0-9]+$")
 _EMOJI_NAME_RE = re.compile(r"^[a-z0-9_+-]+$")
-_PR_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*):(.+)$")
-_BRANCH_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+):(.+)$")
+_PR_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#([1-9][0-9]*)(?::([^|\r\n`<>]+?))?(?:\s*\|\s*(.+))?$")
+_BRANCH_SPEC_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+):([^|\r\n`<>]+?)(?:\s*\|\s*(.+))?$")
 _MRKDWN_LINK_RE = re.compile(r"<(https?://[^<>\s|]+)\|([^<>\n]+)>")
 _BARE_ANGLE_URL_RE = re.compile(r"<(https?://[^<>\s|]+)>")
 _CJK_PUNCT_URL_RE = re.compile(r"([：（，；、])(https?://\S+)")
@@ -124,36 +151,160 @@ def parse_pr_specs(pr_specs, branch_specs):
     for spec in pr_specs or []:
         match = _PR_SPEC_RE.fullmatch(spec.strip())
         if not match:
-            raise SendReplyError(f"PR 参数格式无效（需 owner/repo#编号:分支）：{spec}")
-        repo_full, num_str, branch = match.group(1), match.group(2), match.group(3).strip()
-        if not branch or len(branch) > 200 or re.search(r"[\r\n`<>]", branch):
+            raise SendReplyError(f"PR 参数格式无效（需 owner/repo#编号[:分支][ | 简述]）：{spec}")
+        repo_full, num_str = match.group(1), match.group(2)
+        branch = match.group(3).strip() if match.group(3) else None
+        summary = _normalize_footer_note(match.group(4), MAX_PR_SUMMARY_CHARS) if match.group(4) else None
+        if branch and (len(branch) > 200 or re.search(r"[\r\n`<>]", branch)):
             raise SendReplyError(f"PR 分支名无效：{branch}")
         number = int(num_str)
         url = f"https://github.com/{repo_full}/pull/{number}"
         if url in seen_urls:
             continue
         seen_urls.add(url)
-        prs.append({"repository": repo_full, "number": number, "branch": branch, "url": url})
+        prs.append({"repository": repo_full, "number": number, "branch": branch, "summary": summary, "url": url})
 
     branches = []
-    seen_branches = {(p["repository"], p["branch"]) for p in prs}
+    seen_branches = {(p["repository"], p["branch"]) for p in prs if p.get("branch")}
     for spec in branch_specs or []:
         match = _BRANCH_SPEC_RE.fullmatch(spec.strip())
         if not match:
-            raise SendReplyError(f"分支参数格式无效（需 owner/repo:分支）：{spec}")
+            raise SendReplyError(f"分支参数格式无效（需 owner/repo:分支[ | 简述]）：{spec}")
         repo_full, branch = match.group(1), match.group(2).strip()
+        summary = _normalize_footer_note(match.group(3), MAX_PR_SUMMARY_CHARS) if match.group(3) else None
         if not branch or len(branch) > 200 or re.search(r"[\r\n`<>]", branch):
             raise SendReplyError(f"分支名无效：{branch}")
         key = (repo_full, branch)
         if key in seen_branches:
             continue
         seen_branches.add(key)
-        branches.append({"repository": repo_full, "branch": branch})
+        branches.append({"repository": repo_full, "branch": branch, "summary": summary})
 
     return prs, branches
 
 
-def build_footer(summary, prs, branches):
+def _normalize_footer_note(raw, max_chars=MAX_FOOTER_NOTE_CHARS):
+    if not isinstance(raw, str):
+        return None
+    cleaned = re.sub(r"\s+", " ", raw).strip()
+    if not cleaned:
+        return None
+    return cleaned[:max_chars]
+
+
+def _extract_body_directives_and_prs(raw_body):
+    """剥离非代码块内的 <!-- slack-... --> 指令注释，提取 note/pr/branch 并自动提取正文 GitHub PR 链接。"""
+    lines = raw_body.replace("\r\n", "\n").split("\n")
+    kept = []
+    non_fence = []
+    note = None
+    directive_prs = []
+    directive_branches = []
+    seen_dir_urls = set()
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+
+    for line in lines:
+        stripped = line.lstrip()
+        fence_match = re.match(r"^(`{3,}|~{3,})", stripped)
+        if fence_match:
+            marker = fence_match.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif marker[0] == fence_char and len(marker) >= fence_len and stripped[len(marker):].strip() == "":
+                in_fence = False
+                fence_char = ""
+                fence_len = 0
+            kept.append(line)
+            continue
+
+        if not in_fence:
+            parts = re.split(r"(`+[^`]*?`+)", line)
+            matched_any = False
+            rebuilt_parts = []
+            for idx, part in enumerate(parts):
+                if idx % 2 == 1:
+                    rebuilt_parts.append(part)
+                    continue
+                tokens = _SLACK_DIRECTIVE_RE.findall(part)
+                if not tokens:
+                    rebuilt_parts.append(part)
+                    continue
+                matched_any = True
+                for token in tokens:
+                    tok = token.strip()
+                    m = _NOTE_DIRECTIVE_RE.fullmatch(tok)
+                    if m:
+                        parsed = _normalize_footer_note(m.group(1))
+                        if parsed:
+                            note = parsed
+                        continue
+                    pm = _PR_DIRECTIVE_RE.fullmatch(tok)
+                    if pm:
+                        repo_full = pm.group(1)
+                        number = int(pm.group(2))
+                        branch = pm.group(3).strip() if pm.group(3) else None
+                        summary = _normalize_footer_note(pm.group(4), MAX_PR_SUMMARY_CHARS)
+                        url = f"https://github.com/{repo_full}/pull/{number}"
+                        if url not in seen_dir_urls and (not branch or len(branch) <= 200):
+                            seen_dir_urls.add(url)
+                            directive_prs.append({
+                                "repository": repo_full,
+                                "number": number,
+                                "branch": branch,
+                                "summary": summary,
+                                "url": url,
+                            })
+                        continue
+                    bm = _BRANCH_DIRECTIVE_RE.fullmatch(tok)
+                    if bm:
+                        repo_full = bm.group(1)
+                        branch = bm.group(2).strip()
+                        summary = _normalize_footer_note(bm.group(3), MAX_PR_SUMMARY_CHARS)
+                        if branch and len(branch) <= 200:
+                            directive_branches.append({"repository": repo_full, "branch": branch, "summary": summary})
+                rebuilt_parts.append(re.sub(r"[ \t]*<!--\s*slack-[\s\S]*?-->[ \t]*", " ", part, flags=re.IGNORECASE))
+
+            if matched_any:
+                cleaned = "".join(rebuilt_parts).strip()
+                if not cleaned:
+                    continue
+                kept.append(cleaned)
+                non_fence.append(cleaned)
+                continue
+            non_fence.append(line)
+        kept.append(line)
+
+    auto_prs = list(directive_prs)
+    seen = set(seen_dir_urls)
+    auto_count = 0
+    for m in _GITHUB_PR_URL_IN_TEXT_RE.finditer("\n".join(non_fence)):
+        if auto_count >= MAX_AUTO_BODY_PRS:
+            break
+        repo_full = m.group(1)
+        number = int(m.group(2))
+        url = f"https://github.com/{repo_full}/pull/{number}"
+        if url in seen:
+            continue
+        seen.add(url)
+        auto_prs.append({"repository": repo_full, "number": number, "branch": None, "summary": None, "url": url})
+        auto_count += 1
+
+    return "\n".join(kept).strip(), note, auto_prs, directive_branches
+
+
+def _select_signature_emoji(now=None):
+    shanghai_tz = timezone(timedelta(hours=8))
+    dt = now.astimezone(shanghai_tz) if isinstance(now, datetime) else datetime.now(shanghai_tz)
+    if 0 <= dt.hour < 5:
+        return BOT_SIGNATURE_NIGHT_EMOJI
+    return random.choice(BOT_SIGNATURE_EMOJIS)
+
+
+def build_footer(summary, prs, branches, note=None, now=None):
     context_blocks = []
     fallback_lines = []
 
@@ -168,18 +319,13 @@ def build_footer(summary, prs, branches):
 
     model = stats.get("model")
     if isinstance(model, str) and model:
-        mrkdwn_parts.append(f"{BOT_SIGNATURE_PREFIX} {random.choice(BOT_SIGNATURE_EMOJIS)}")
+        mrkdwn_parts.append(f"{BOT_SIGNATURE_PREFIX} {_select_signature_emoji(now)}")
         fallback_parts.append(BOT_SIGNATURE_FALLBACK)
 
-    tools = stats.get("tools")
-    if isinstance(tools, int) and not isinstance(tools, bool) and tools > 0:
-        mrkdwn_parts.append(f":agent_tool: {tools} tools")
-        fallback_parts.append(f"{tools} tools")
-
-    skills = stats.get("skills")
-    if isinstance(skills, int) and not isinstance(skills, bool) and skills > 0:
-        mrkdwn_parts.append(f":agent_skill: {skills} skills")
-        fallback_parts.append(f"{skills} skills")
+    clean_note = _normalize_footer_note(note)
+    if clean_note:
+        mrkdwn_parts.append(_escape_mrkdwn(clean_note))
+        fallback_parts.append(clean_note)
 
     issue_id = (summary or {}).get("issue_identifier")
     issue_url = (summary or {}).get("issue_url")
@@ -196,34 +342,63 @@ def build_footer(summary, prs, branches):
 
     for pr in prs:
         repo_short = pr["repository"].split("/", 1)[1]
-        branch_esc = _escape_mrkdwn(pr["branch"])
+        branch = pr.get("branch")
+        summary = _normalize_footer_note(pr.get("summary"), MAX_PR_SUMMARY_CHARS)
+        mrkdwn_pr = [f":agent_mdi_github: {_escape_mrkdwn(repo_short)}"]
+        fallback_pr = [repo_short]
+        if branch:
+            mrkdwn_pr.append(f"`{_escape_mrkdwn(branch)}`")
+            fallback_pr.append(branch)
+        if summary:
+            mrkdwn_pr.append(_escape_mrkdwn(summary))
+            fallback_pr.append(summary)
+        mrkdwn_pr.append(f"<{pr['url']}|PR #{pr['number']}>")
+        fallback_pr.append(f"PR #{pr['number']}")
         context_blocks.append({
             "type": "context",
-            "elements": [{
-                "type": "mrkdwn",
-                "text": f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · `{branch_esc}` · <{pr['url']}|PR #{pr['number']}>",
-            }],
+            "elements": [{"type": "mrkdwn", "text": " · ".join(mrkdwn_pr)}],
         })
-        fallback_lines.append(f"{repo_short} · {pr['branch']} · PR #{pr['number']} {pr['url']}")
+        fallback_lines.append(f"{' · '.join(fallback_pr)} {pr['url']}")
 
     for item in branches:
         repo_short = item["repository"].split("/", 1)[1]
         branch_esc = _escape_mrkdwn(item["branch"])
+        summary = _normalize_footer_note(item.get("summary"), MAX_PR_SUMMARY_CHARS)
+        mrkdwn_line = (
+            f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · `{branch_esc}` · {_escape_mrkdwn(summary)}"
+            if summary
+            else f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · `{branch_esc}`"
+        )
+        fallback_line = f"{repo_short} · {item['branch']} · {summary}" if summary else f"{repo_short} · {item['branch']}"
         context_blocks.append({
             "type": "context",
-            "elements": [{
-                "type": "mrkdwn",
-                "text": f":agent_mdi_github: {_escape_mrkdwn(repo_short)} · `{branch_esc}`",
-            }],
+            "elements": [{"type": "mrkdwn", "text": mrkdwn_line}],
         })
-        fallback_lines.append(f"{repo_short} · {item['branch']}")
+        fallback_lines.append(fallback_line)
 
     return context_blocks, fallback_lines
 
 
-def build_payload(body_markdown, summary, prs, branches):
-    normalized = prepare_markdown_body(body_markdown)
-    footer_blocks, fallback_footer = build_footer(summary, prs, branches)
+def build_payload(body_markdown, summary, prs, branches, note=None, now=None):
+    cleaned_body, parsed_note, auto_prs, directive_branches = _extract_body_directives_and_prs(body_markdown)
+    normalized = prepare_markdown_body(cleaned_body)
+    merged_prs = list(prs or [])
+    seen_urls = {p["url"] for p in merged_prs}
+    for pr in auto_prs:
+        if pr["url"] not in seen_urls:
+            seen_urls.add(pr["url"])
+            merged_prs.append(pr)
+    merged_branches = list(branches or [])
+    seen_branches = {(p["repository"], p["branch"]) for p in merged_prs if p.get("branch")} | {
+        (b["repository"], b["branch"]) for b in merged_branches
+    }
+    for b in directive_branches:
+        key = (b["repository"], b["branch"])
+        if key not in seen_branches:
+            seen_branches.add(key)
+            merged_branches.append(b)
+    effective_note = note if note is not None else parsed_note
+    footer_blocks, fallback_footer = build_footer(summary, merged_prs, merged_branches, note=effective_note, now=now)
     blocks = [{"type": "markdown", "text": normalized}, *footer_blocks]
     fallback = normalized
     if fallback_footer:
@@ -480,6 +655,7 @@ def main(argv=None):
     parser.add_argument("--app-url", default=None, help="Multica 网页根地址（默认读 FINAL_REPLY_APP_URL）")
     parser.add_argument("--pr", action="append", default=[], help="成果 PR，格式 owner/repo#编号:分支，可重复")
     parser.add_argument("--branch", action="append", default=[], help="无 PR 的成果分支，格式 owner/repo:分支，可重复")
+    parser.add_argument("--note", default=None, help="底部 10-20 字大白话内容简述（也可在正文末尾用 <!-- slack-footer:note ... -->）")
     parser.add_argument("--slack-script", default=None, help="显式指定 slack.py 路径")
     parser.add_argument("--mention-mode", choices=("resolve", "literal"), default=None)
     parser.add_argument("--allow-broadcast", action="store_true")
@@ -578,7 +754,7 @@ def main(argv=None):
             }, ensure_ascii=False))
             return 3
 
-        blocks, fallback = build_payload(raw_body, summary, prs, branches)
+        blocks, fallback = build_payload(raw_body, summary, prs, branches, note=args.note)
     except SendReplyError as exc:
         print(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False))
         return 1

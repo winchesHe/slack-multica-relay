@@ -44,6 +44,8 @@ class SendReplyTests(unittest.TestCase):
             send_reply.prepare_markdown_body("x" * 12001)
 
     def test_build_payload_generates_markdown_block_footer_and_matching_fallback(self):
+        from datetime import datetime, timedelta, timezone
+
         summary = {
             "issue_identifier": "GRM-2297",
             "issue_url": "https://multica.devops.moego.dev/grm/issues/01a23048-1ba8-7864-8ce9-da3b0c1cfdb3",
@@ -56,33 +58,44 @@ class SendReplyTests(unittest.TestCase):
             },
         }
         prs, branches = send_reply.parse_pr_specs(
-            ["MoeGolibrary/moego-server-grooming#1915:bugfix-invoice-null-items"],
-            ["MoeGolibrary/moego-server-grooming:bugfix-invoice-null-items", "winchesHe/app:feat/a"],
+            ["MoeGolibrary/moego-server-grooming#1915:bugfix-invoice-null-items | 新建 PR，修复空项"],
+            ["MoeGolibrary/moego-server-grooming:bugfix-invoice-null-items", "winchesHe/app:feat/a | 推送修复"],
         )
-        with patch.object(send_reply.random, "choice", return_value=":longdog_1::longdog_2::longdog_3::longdog_4:") as mock_choice:
-            blocks, fallback = send_reply.build_payload("排查完成 :gude:", summary, prs, branches)
+        day_now = datetime(2026, 12, 27, 11, 0, tzinfo=timezone(timedelta(hours=8)))
+        body = (
+            "排查完成，顺手看了 [moego#3597](https://github.com/MoeGolibrary/moego/pull/3597) :xiaowin-nice:\n"
+            "<!-- slack-footer:note 查清账单空项并核完 PR -->\n"
+            "<!-- slack-footer:pr MoeGolibrary/moego#3597 | 已 Approve -->"
+        )
+        with patch.object(send_reply.random, "choice", return_value=":xiaowin-fly_1::xiaowin-fly_2::xiaowin-fly_3::xiaowin-fly_4:") as mock_choice:
+            blocks, fallback = send_reply.build_payload(body, summary, prs, branches, now=day_now)
         mock_choice.assert_called_once_with(send_reply.BOT_SIGNATURE_EMOJIS)
         self.assertEqual(
             send_reply.BOT_SIGNATURE_EMOJIS,
             (
-                ":pacman_1::pacman_2::pacman_3::pacman_4:",
-                ":longdog_1::longdog_2::longdog_3::longdog_4:",
-                ":nyan_1::nyan_2::nyan_3::nyan_4:",
+                ":xiaowin-beam_1::xiaowin-beam_2::xiaowin-beam_3::xiaowin-beam_4:",
+                ":xiaowin-fly_1::xiaowin-fly_2::xiaowin-fly_3::xiaowin-fly_4:",
+                ":xiaowin-bug_1::xiaowin-bug_2::xiaowin-bug_3::xiaowin-bug_4:",
             ),
         )
-        self.assertEqual(blocks[0], {"type": "markdown", "text": "排查完成 :gude:"})
+        self.assertEqual(
+            blocks[0],
+            {"type": "markdown", "text": "排查完成，顺手看了 [moego#3597](https://github.com/MoeGolibrary/moego/pull/3597) :xiaowin-nice:"},
+        )
         stat_text = blocks[1]["elements"][0]["text"]
         self.assertIn(":agent_time: 1分35秒", stat_text)
-        self.assertIn(":agent_mdi_robot_outline_muted: win's bot :longdog_1::longdog_2::longdog_3::longdog_4:", stat_text)
+        self.assertIn("小 win :xiaowin-fly_1::xiaowin-fly_2::xiaowin-fly_3::xiaowin-fly_4:", stat_text)
+        self.assertIn("查清账单空项并核完 PR", stat_text)
         self.assertNotIn("gemini-4-hydrogen-high", stat_text)
-        self.assertIn(":agent_tool: 12 tools", stat_text)
-        self.assertIn(":agent_skill: 2 skills", stat_text)
+        self.assertNotIn("tools", stat_text)
+        self.assertNotIn("skills", stat_text)
         self.assertIn("<https://multica.devops.moego.dev/grm/issues/01a23048-1ba8-7864-8ce9-da3b0c1cfdb3|GRM-2297>", stat_text)
-        # PR 去重掉同分支的 branch 项，保留独立 branch 项
-        self.assertEqual(len(blocks), 4)
-        self.assertIn("moego-server-grooming · `bugfix-invoice-null-items` · <https://github.com/MoeGolibrary/moego-server-grooming/pull/1915|PR #1915>", blocks[2]["elements"][0]["text"])
-        self.assertIn("app · `feat/a`", blocks[3]["elements"][0]["text"])
-        self.assertIn("耗时 1分35秒 · win's bot · 12 tools · 2 skills · GRM-2297 https://multica.devops.moego.dev/grm/issues/01a23048-1ba8-7864-8ce9-da3b0c1cfdb3", fallback)
+        # 显式 PR（带动作简述）+ 注释 PR（已去重正文同 URL）+ 独立 branch（带动作简述）
+        self.assertEqual(len(blocks), 5)
+        self.assertIn("moego-server-grooming · `bugfix-invoice-null-items` · 新建 PR，修复空项 · <https://github.com/MoeGolibrary/moego-server-grooming/pull/1915|PR #1915>", blocks[2]["elements"][0]["text"])
+        self.assertIn("moego · 已 Approve · <https://github.com/MoeGolibrary/moego/pull/3597|PR #3597>", blocks[3]["elements"][0]["text"])
+        self.assertIn("app · `feat/a` · 推送修复", blocks[4]["elements"][0]["text"])
+        self.assertIn("耗时 1分35秒 · 小 win · 查清账单空项并核完 PR · GRM-2297 https://multica.devops.moego.dev/grm/issues/01a23048-1ba8-7864-8ce9-da3b0c1cfdb3", fallback)
         self.assertNotIn("gemini-4-hydrogen-high", fallback)
 
     def test_main_sends_directly_without_dry_run_and_degrades_on_stats_failure(self):

@@ -1,10 +1,26 @@
 # Emoji 使用指南
 
-日常 Slack 回复默认主动选一个贴合本句语境的正文 emoji，让语气更接近平时聊天。简短答复通常一个；内容较多、确有不同语气切换时可用两个，放在结论或自然的句末。**以 `c-` 酷安系列为主、`lark_` 系列补足工作状态语义**，按具体画面与微语气贴合单选，不把某个表情（如 `:gude:` 或 `:c-ok:`）当万能收尾，也不为了覆盖目录随机轮换。
+日常 Slack 回复默认主动选一个贴合本句语境的正文 emoji，让语气更接近平时聊天。简短答复通常一个；内容较多、确有不同语气切换时可用两个，放在结论或自然的句末。按三级优先级选用：**T0 `xiaowin-*` 小 win 奥特曼系列（主力） → P1 `c-*` 酷安 + `lark_*` 工作状态（语义补位） → P2 个人选定自定义（`:shoudao:` / `:mingbai:` / `:gude:`）**，**不再使用 `bug_*` 系列**，也不把某个表情当万能收尾。
 
-严重线上事故、客户损失、隐私与安全问题、严肃争议或用户要求正式表达时，保持克制或直接省略（优先 0 表情）；确需状态标记时只用克制表情。Emoji 不替代结论、证据和阻断原因。Footer 图标按 [Footer 展示](footer-display.md) 展示，不算正文 emoji，也不能代替正文的语气表达。
+严重线上事故、客户损失、隐私与安全问题、严肃争议或用户要求正式表达时，保持克制或直接省略（优先 0 表情）；确需状态标记时只用克制表情。Emoji 不替代结论、证据和阻断原因。Footer 图标与 4 联动态奥特曼按 [Footer 展示](footer-display.md) 展示，不算正文 emoji，也不能代替正文的语气表达。
 
-## `c-` 酷安系列全量视觉指南（主力池）
+## T0 · 主力池：`xiaowin-*` 小 win 奥特曼系列（24 枚静态表情）
+
+MoeGo 工作区已上线全套 40 枚 `xiaowin-*` 专属 Q 版奥特曼表情（24 枚正文静态表情 + 16 枚 4 联动态 Footer 表情）。日常回复优先从下方 24 枚静态表情按微语境单选：
+
+| 语气分组 | 表情（附画面与微语境） |
+| --- | --- |
+| 干活与状态（8 枚） | `:xiaowin-gotit:`（敬礼 · 收到/去查）、`:xiaowin-thinking:`（托下巴灯泡 · 琢磨/排查/权衡）、`:xiaowin-typing:`（敲笔记本 · 写代码/狂查日志）、`:xiaowin-peek:`（扒边探头 · 暗中观察/盯进度）、`:xiaowin-note:`（掏本子写字 · 小本本记下）、`:xiaowin-laser:`（十字光线 · 修 PR/搞定硬活）、`:xiaowin-nice:`（笑眼竖大拇指 · 办妥/点赞/Approve）、`:xiaowin-stop:`（双手叫停红灯 · 拦坑/风险警告/熬夜红灯） |
+| 日常与情绪（9 枚） | `:xiaowin-coffee:`（捧咖啡 · 早安/续命）、`:xiaowin-haha:`（弯眼张嘴大笑 · 开心大笑）、`:xiaowin-cheer:`（举拳彩纸 · 加油/上线庆祝）、`:xiaowin-hug:`（捧红心 · 暖心陪伴/感谢）、`:xiaowin-sleepy:`（困眼 Zzz · 犯困/等后续/晚安）、`:xiaowin-shock:`（大眼抱头 · 瞳孔地震/震惊）、`:xiaowin-sweat:`（大蓝冷汗 · 擦汗/略棘手/尴尬）、`:xiaowin-facepalm:`（单手捂脸叹气 · 认栽无语）、`:xiaowin-cry:`（卡通蓝泪瀑布 · 崩溃自嘲/感动抹泪） |
+| 诙谐与阴阳怪气（7 枚，限轻松/熟人吐槽自嘲氛围） | `:xiaowin-smug:`（半眯眼坏笑 · 小得意/冷幽默）、`:xiaowin-eyebrow:`（挑眉斜眼 · 就这？怀疑）、`:xiaowin-clap:`（死鱼眼礼貌拍手 · 你好棒棒哦）、`:xiaowin-melon:`（抱西瓜吃瓜 · 围观好戏）、`:xiaowin-sideeye:`（经典翻白眼 · 行吧你开心就好）、`:xiaowin-shrug:`（歪头摊手 · 客观受限/早就说过吧）、`:xiaowin-clown:`（红鼻子彩假发小丑 · 小丑竟是我自己） |
+
+- **动态 Footer 专用（16 枚，勿放正文）**：`xiaowin-beam_1..4`（动感光波）、`xiaowin-fly_1..4`（光之国巡航）、`xiaowin-bug_1..4`（暴打 Bug 怪兽）、`xiaowin-red_1..4`（凌晨 00:00–04:59 胸口闪红灯）。
+
+## P1 · 语义补位池：`c-*` 酷安系列 + `lark_*` 飞书工作状态
+
+当 T0 的 24 枚覆盖不到更细微的中文梗或精准工作状态词时，从本池补充：
+
+### `c-` 酷安系列全量视觉指南
 
 MoeGo 工作区当前共有 140 个 `c-` 酷安系列表情（2026-12-23 全量逐图核验）：其中 **43 个为纯硬币/面额噪音**（不用于正文回复），其余 **97 个按安全分级分为三档**。纯数字命名（如 `:c-6:`、`:c-20:`、`:c-23:`、`:c-33:`、`:c-40:`）均已按原图解码，选用时以画面和微语气为准，不要靠名字硬猜。
 
@@ -46,17 +62,21 @@ MoeGo 工作区当前共有 140 个 `c-` 酷安系列表情（2026-12-23 全量�
 
 - **硬币/面额噪音（43 个，自动跳过）**：`c-1`~`c-5`、`c-8`~`c-11`、`c-13`~`c-19`、`c-21`、`c-25`、`c-28`、`c-30`、`c-32`、`c-36`、`c-39`、`c-coolb`，以及全部 `c-one*` / `c-two*` / `c-five*` / `c-teny` / `c-oy` / `c-fy` / `c-ty`（均为 1分~100 / $ / € / ¥ / 酷币图案）。
 
-## `lark_` 与个人保留补充池（辅助池）
-
-用于补足 `c-` 系列缺少的精准工作状态词与少量高频个人习惯（不抢 `c-` 主力位）：
+### `lark_` 飞书工作状态与情绪补位
 
 | 用途 | 表情 |
 | --- | --- |
-| 工作状态与协作（高频辅助） | `:lark_lgtm_v3:`（PR 过审）、`:lark_checkmark:`（阶段/部分完成）、`:lark_attention:`（风险提醒）、`:lark_gogogo_v4:`（推进/开干）、`:lark_ai_nailed_it_zh_v2:`（稳稳拿下）、`:lark_onesecond:`（稍等，同时为触发启动表情） |
-| 收到与轻认可（个人保留） | `:shoudao:`、`:mingbai:`、`:gude:`（轻量点头，避免独占所有回复） |
+| 工作状态与协作（高频辅助） | `:lark_lgtm_v3:`（PR 过审）、`:lark_checkmark:`（阶段/部分完成）、`:lark_attention:`（风险提醒）、`:lark_gogogo_v4:`（推进/开干）、`:lark_ai_nailed_it_zh_v2:`（稳稳拿下）、`:lark_onesecond:`（稍等） |
 | 情绪补充（按需） | `:lark_smile:`、`:lark_grin:`、`:lark_laugh:`、`:lark_wow:`、`:lark_clap:`、`:lark_thumbsup_v2:`、`:lark_facepalm:`、`:lark_eating:`、`:lark_cry:`、`:lark_embarrassed:` |
-| `bug_` 系列（按需备选） | `:bug_celebrate:`、`:bug_eyes:`、`:bug_flower:`、`:bug_running:`、`:bug_cry_1:`、`:bug_fragile:`、`:bug_overheat:`（避免主动用 `:bug_beat:`、`:bug_whipping:`、`:bug_shit_mountain:`） |
-| Agent 与 Footer 图标（勿放正文） | `:agent_lucide_bot:`、`:agent_mark:`、`:agent_mdi_github:`、`:agent_mdi_robot_outline:`、`:agent_mdi_robot_outline_muted:`、`:agent_memory:`、`:agent_skill:`、`:agent_thinkg:`、`:agent_thinking:`、`:agent_time:`、`:agent_tool:` |
+
+## P2 · 个人选定自定义保留池
+
+| 用途 | 表情 |
+| --- | --- |
+| 收到与轻认可（个人选定保留） | `:shoudao:`（收到）、`:mingbai:`（明白）、`:gude:`（顺手点个赞，勿独占所有回复） |
+| Agent 与 Footer 图标（勿放正文） | `:agent_lucide_bot:`、`:agent_mark:`、`:agent_mdi_github:`、`:agent_mdi_robot_outline:`、`:agent_mdi_robot_outline_muted:`、`:agent_memory:`、`:agent_multica_muted:`、`:agent_time:` |
+
+> `bug_*` 系列已停用，不再用于正文回复。
 
 自定义表情写作 `:name:`，不要放进代码格式；具体消息格式遵循 slack Skill。在其他工作区或无法确认自定义表情可用时，退回合适的标准 Unicode 表情。
 
