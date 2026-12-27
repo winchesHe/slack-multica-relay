@@ -43,6 +43,8 @@ export interface SlackThreadEvent {
   senderUserId: string;
   text: string;
   mention: MentionMatch;
+  blocks?: unknown[] | null;
+  metadata?: Record<string, unknown> | null;
   files?: unknown;
   filesTruncated?: boolean;
   operation?: "dispatch" | "cancel";

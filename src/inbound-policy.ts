@@ -57,6 +57,33 @@ function hasTrailingSignedContextBlock(
   return blocks.some((block) => block.type !== "context");
 }
 
+/** 自有机器回复标记单一真源，供出站去重与入站防回声共用。 */
+export const OWN_REPLY_MARKERS = [
+  ":xiaowin-beam_1:",
+  ":xiaowin-fly_1:",
+  ":xiaowin-bug_1:",
+  ":xiaowin-red_1:",
+  ":agent_mdi_robot_outline_muted:",
+  "win's bot",
+  ":agent_multica_muted:",
+] as const;
+
+const XIAOWIN_DELIVERY_BLOCK_ID_RE = /^xiaowin-delivery-[A-Za-z0-9_-]+$/u;
+const OWN_DELIVERY_METADATA_EVENT_TYPE_RE =
+  /^(?:xiaowin|relay)_(?:machine_)?(?:delivery|reply|progress)$/u;
+// 匹配 Relay / 小 win 标准统计脚标（含纯文本降级与 mrkdwn 形式），避免误伤普通对话。
+const OWN_DURATION_FOOTER_RE =
+  /(?:耗时|:agent_time:)\s*(?:\d+(?:\.\d+)?\s*(?:小时|分钟|分|秒|ms|h|m|s)\s*)+·\s*小\s*win(?=\s*(?:·|:|$|\r?\n))/iu;
+// 匹配无耗时纯文本降级脚标行（行首 "小 win · ..." 且同行含任务编号与链接）。
+const OWN_ISSUE_FOOTER_LINE_RE =
+  /(?:^|\r?\n)\s*小\s*win\s*·[^\r\n]*\b[A-Z][A-Z0-9]+-\d+\s+https?:\/\//u;
+
+export interface OwnMachineReplyCandidate {
+  text?: unknown;
+  blocks?: unknown;
+  metadata?: unknown;
+}
+
 /** 识别 Relay 进度卡片，避免自触发。 */
 export function isRelayProgressMessage(raw: Record<string, unknown>): boolean {
   return hasTrailingSignedContextBlock(
@@ -73,11 +100,87 @@ export function isRelayDeliveryMessage(raw: Record<string, unknown>): boolean {
   );
 }
 
+/** 识别 xiaowin-gateway 代发回执的签名 context 块，防止经转发入口回流。 */
+export function isXiaowinDeliveryMessage(raw: Record<string, unknown>): boolean {
+  const blocks = raw.blocks;
+  if (!Array.isArray(blocks)) return false;
+  return blocks.some(
+    (block) =>
+      isRecord(block) &&
+      block.type === "context" &&
+      typeof block.block_id === "string" &&
+      XIAOWIN_DELIVERY_BLOCK_ID_RE.test(block.block_id),
+  );
+}
+
+/** 识别 Slack message metadata 中的自有机器投递标记。 */
+export function isOwnMachineDeliveryMetadata(
+  raw: Record<string, unknown>,
+): "relay_progress" | "relay_reply" | undefined {
+  if (!isRecord(raw.metadata) || typeof raw.metadata.event_type !== "string") {
+    return undefined;
+  }
+  const eventType = raw.metadata.event_type.trim();
+  if (!OWN_DELIVERY_METADATA_EVENT_TYPE_RE.test(eventType)) {
+    return undefined;
+  }
+  return eventType.endsWith("_progress") ? "relay_progress" : "relay_reply";
+}
+
 const CODE_FENCE_RE = /```[\s\S]*?```/gu;
 const INLINE_CODE_RE = /`[^`\n]+`/gu;
 
 function stripCodeSpans(text: string): string {
   return text.replace(CODE_FENCE_RE, " ").replace(INLINE_CODE_RE, " ");
+}
+
+/** 在剥离代码块后的正文上检查自有机器回复标记或 Relay / 小 win 标准脚标。 */
+export function hasOwnMachineReplyText(text: string): boolean {
+  if (!text) return false;
+  const visible = stripCodeSpans(text);
+  if (OWN_REPLY_MARKERS.some((marker) => visible.includes(marker))) {
+    return true;
+  }
+  return OWN_DURATION_FOOTER_RE.test(visible) || OWN_ISSUE_FOOTER_LINE_RE.test(visible);
+}
+
+function hasOwnContextFooterBlock(blocks: unknown): boolean {
+  if (!Array.isArray(blocks)) return false;
+  for (const block of blocks) {
+    if (!isRecord(block) || block.type !== "context" || !Array.isArray(block.elements)) {
+      continue;
+    }
+    for (const el of block.elements) {
+      if (isRecord(el) && typeof el.text === "string" && hasOwnMachineReplyText(el.text)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * 统一防回声检测（供 /api/slack/forward 等内部转发入口使用）：
+ * 按 blocks 签名块/页脚块 -> metadata 自有投递事件 -> 去代码块纯文本标记与脚标逐层拦截。
+ */
+export function detectOwnMachineReply(
+  candidate: OwnMachineReplyCandidate,
+): "relay_progress" | "relay_reply" | undefined {
+  const raw: Record<string, unknown> = {
+    ...(candidate.blocks !== undefined ? { blocks: candidate.blocks } : {}),
+    ...(candidate.metadata !== undefined ? { metadata: candidate.metadata } : {}),
+  };
+  if (isRelayProgressMessage(raw)) return "relay_progress";
+  if (isRelayDeliveryMessage(raw) || isXiaowinDeliveryMessage(raw)) {
+    return "relay_reply";
+  }
+  const metadataReason = isOwnMachineDeliveryMetadata(raw);
+  if (metadataReason) return metadataReason;
+  if (hasOwnContextFooterBlock(candidate.blocks)) return "relay_reply";
+  if (typeof candidate.text === "string" && hasOwnMachineReplyText(candidate.text)) {
+    return "relay_reply";
+  }
+  return undefined;
 }
 
 function findTargetMentionInBlocks(

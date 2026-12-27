@@ -508,4 +508,182 @@ describe("内部转发入口 /api/slack/forward 与分流语义", () => {
       retryable: true,
     });
   });
+
+  it("零盲信防回声：拦截 blocks 签名块、metadata 投递标记与纯文本自有标记/脚标，且绝不触发上游查询或入队", async () => {
+    const noopFetch = vi.fn<typeof fetch>();
+    const hex64 = "a".repeat(64);
+    const base: SlackThreadEvent = {
+      ...reply,
+      messageTs: "108.000001",
+      senderUserId: "U1",
+      text: "小 win 排查完成",
+      mention: { type: "user", id: FORWARD_TARGET_ID },
+    };
+
+    // (a) 带 blocks 签名块（relay-progress / relay-delivery / xiaowin-delivery-*）
+    const progressRes = await acceptForwardedSlack(
+      signedForwardRequest({
+        ...base,
+        blocks: [
+          { type: "section", text: { type: "mrkdwn", text: "处理中..." } },
+          { type: "context", block_id: `relay-progress-${hex64}`, elements: [] },
+        ],
+      }),
+      forwardEnv,
+      noopFetch,
+    );
+    expect(progressRes.status).toBe(200);
+    expect(await progressRes.json()).toEqual({ action: "ignored", reason: "relay_progress" });
+
+    for (const blocks of [
+      [
+        { type: "section", text: { type: "mrkdwn", text: "已处理完成" } },
+        { type: "context", block_id: `relay-delivery-${hex64}`, elements: [] },
+      ],
+      [
+        { type: "markdown", text: "小 win 已完成代发" },
+        { type: "context", block_id: "xiaowin-delivery-msg_9f8a7b", elements: [] },
+      ],
+      [
+        { type: "markdown", text: "正文不含标记" },
+        {
+          type: "context",
+          elements: [
+            { type: "mrkdwn", text: ":agent_time: 1分55秒 · 小 win :xiaowin-beam_1:" },
+          ],
+        },
+      ],
+    ]) {
+      const res = await acceptForwardedSlack(
+        signedForwardRequest({ ...base, blocks }),
+        forwardEnv,
+        noopFetch,
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ action: "ignored", reason: "relay_reply" });
+    }
+
+    // (b) 带 metadata 自有机器投递事件
+    const metadataRes = await acceptForwardedSlack(
+      signedForwardRequest({
+        ...base,
+        metadata: {
+          event_type: "xiaowin_machine_delivery",
+          event_payload: { source: "xiaowin-gateway" },
+        },
+      }),
+      forwardEnv,
+      noopFetch,
+    );
+    expect(metadataRes.status).toBe(200);
+    expect(await metadataRes.json()).toEqual({ action: "ignored", reason: "relay_reply" });
+
+    // (c) 不带 blocks/metadata 的纯文本转发：命中 OWN_REPLY_MARKERS 或标准脚标
+    for (const text of [
+      "排查完成，请查看 :xiaowin-beam_1:",
+      "已完成 :xiaowin-fly_1: :agent_multica_muted:",
+      "收到，由 win's bot 代发",
+      "排查完成，已修复。\n\n耗时 1分55秒 · 小 win · 查清账单空项并核完 PR · GRM-2297 https://multica.devops.moego.dev/grm/issues/1",
+      "结论已更新\n耗时 12秒 · 小 win",
+    ]) {
+      const res = await acceptForwardedSlack(
+        signedForwardRequest({ ...base, text }),
+        forwardEnv,
+        noopFetch,
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ action: "ignored", reason: "relay_reply" });
+    }
+
+    // 非法类型的 blocks / metadata 返回 400 invalid_event
+    const badBlocks = await acceptForwardedSlack(
+      signedForwardRequest({ ...base, blocks: "not-an-array" }),
+      forwardEnv,
+      noopFetch,
+    );
+    expect(badBlocks.status).toBe(400);
+    expect(await badBlocks.json()).toEqual({ error: "invalid_event" });
+
+    const badMeta = await acceptForwardedSlack(
+      signedForwardRequest({ ...base, metadata: ["not-an-object"] }),
+      forwardEnv,
+      noopFetch,
+    );
+    expect(badMeta.status).toBe(400);
+    expect(await badMeta.json()).toEqual({ error: "invalid_event" });
+
+    expect(noopFetch).not.toHaveBeenCalled();
+  });
+
+  it("零误杀：普通同事唤起小 win 或在代码块中讨论标记/脚标正常放行，且不向队列透传 blocks/metadata", async () => {
+    const queued: Record<string, unknown>[] = [];
+    const ingressFetch: typeof fetch = async (input, init) => {
+      const url = String(input);
+      if (url.includes("users.info")) {
+        return Response.json({ ok: true, user: { id: "U2", is_bot: false } });
+      }
+      if (url.startsWith("https://qstash.test/v2/publish/")) {
+        queued.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+        return Response.json({ messageId: `msg_${queued.length}` });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    };
+
+    const cases: Array<Record<string, unknown>> = [
+      {
+        ...reply,
+        messageTs: "109.000001",
+        senderUserId: "U2",
+        text: "小 win 帮我查一下这个报错为什么耗时 1分55秒",
+        mention: { type: "user", id: FORWARD_TARGET_ID },
+      },
+      {
+        ...reply,
+        messageTs: "109.000002",
+        senderUserId: "U2",
+        text: "小 win 看下 `:xiaowin-beam_1:` 和 `耗时 1分55秒 · 小 win ·` 怎么防回声",
+        mention: { type: "user", id: FORWARD_TARGET_ID },
+        blocks: [
+          {
+            type: "rich_text",
+            elements: [
+              {
+                type: "rich_text_section",
+                elements: [
+                  { type: "text", text: "小 win 看下 " },
+                  { type: "text", text: ":xiaowin-beam_1:", style: { code: true } },
+                ],
+              },
+            ],
+          },
+        ],
+        metadata: { event_type: "human_discussion" },
+      },
+      {
+        ...reply,
+        messageTs: "109.000003",
+        senderUserId: "U2",
+        text: "小 win 帮我分析这段回复日志：\n```\n已完成\n耗时 1分55秒 · 小 win · 查清账单\n:xiaowin-beam_1:\n```",
+        mention: { type: "user", id: FORWARD_TARGET_ID },
+        blocks: null,
+        metadata: null,
+      },
+    ];
+
+    for (const payload of cases) {
+      const res = await acceptForwardedSlack(
+        signedForwardRequest(payload),
+        forwardEnv,
+        ingressFetch,
+      );
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ action: "accepted" });
+    }
+
+    expect(queued).toHaveLength(3);
+    for (const item of queued) {
+      expect(item).not.toHaveProperty("blocks");
+      expect(item).not.toHaveProperty("metadata");
+    }
+  });
 });

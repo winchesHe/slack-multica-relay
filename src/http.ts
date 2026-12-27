@@ -8,7 +8,10 @@ import {
   canCancelTask,
   type MentionMatch,
 } from "./mentions.js";
-import { normalizeInboundSlackEvent } from "./inbound-policy.js";
+import {
+  detectOwnMachineReply,
+  normalizeInboundSlackEvent,
+} from "./inbound-policy.js";
 import {
   routeSlackThreadEventWithExtraRoutes,
   digest,
@@ -109,6 +112,12 @@ function parsedEvent(value: unknown): SlackThreadEvent {
       value.operation !== "dispatch" &&
       value.operation !== "cancel") ||
     (value.trigger !== undefined && value.trigger !== "edit_mention") ||
+    (value.blocks !== undefined &&
+      value.blocks !== null &&
+      !Array.isArray(value.blocks)) ||
+    (value.metadata !== undefined &&
+      value.metadata !== null &&
+      !record(value.metadata)) ||
     !record(value.mention) ||
     !["user", "subteam"].includes(String(value.mention.type)) ||
     typeof value.mention.id !== "string"
@@ -375,6 +384,10 @@ export async function acceptForwardedSlack(
     payload = parsedEvent(body);
   } catch {
     return json({ error: "invalid_event" }, 400);
+  }
+  const ownReplyReason = detectOwnMachineReply(payload);
+  if (ownReplyReason) {
+    return json({ action: "ignored", reason: ownReplyReason });
   }
   payload = compactEvent(payload);
   if (!admittedForwarded(payload, config))
