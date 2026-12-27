@@ -28,7 +28,7 @@ python3 <本 Skill 路径>/scripts/send_reply.py \
 
 - **发送前追问闸门**：传入 `--after-ts <eventPayload.messageTs>` 时，若原线程有更新的 `@` 追问，脚本会返回退出码 `3` 与 `pending_followups`（未发 Slack，也不会提前清表情）；直接顺手补查并合并进 `reply.md` 后追加 `--ignore-followups`（并可附带 `--clear-reaction-ts <追问 ts>` 一并清理追问消息的启动表情）重发即可，避免漏答和排队。
 - **自动回写 Multica 评论与清启动表情**：加 `--auto-issue-comment`（若由评论触发，同时传 `--issue-comment-parent <触发评论 UUID>`）和 `--after-ts <eventPayload.messageTs>`，发完 Slack 后脚本自动并发写入简短回执并移除触发消息的 `lark_onesecond` 启动表情（需保留表情时传 `--keep-reaction`），无需再额外调 `multica issue comment add` 或手动删表情；发送成功后立即结束。
-- 本轮回复末尾另起一行附 `<!-- slack-footer:note 10到20字大白话简述 -->`（或脚本加 `--note`），用于在底部小 win 动态 Footer 展示简述；正文中的 GitHub PR 链接会自动提取到底部 GitHub 行，如需显式展示分支名再追加 `--pr 'owner/repo#编号:分支名'` 或 `--branch 'owner/repo:分支名'`。
+- 本轮回复末尾另起一行顺手附 `<!-- slack-footer:note 10到20字大白话简述 -->`（或 `--note`）用于在底部小 win 动态 Footer 展示简述；涉及 PR/分支时可顺手附 `<!-- slack-footer:pr owner/repo#编号[:分支名] | 简短动作 -->` 或 `<!-- slack-footer:branch owner/repo:分支名 | 简短动作 -->`（正文里的 GitHub PR 链接也会自动提取；**均在写回复时按已有上下文顺手写就，绝不为填底栏额外调工具查询**）。
 - 发送身份固定为 User；已获授权的原线程回复**直接发送，不要先跑 `--dry-run`**。
 - 发送成功后立即结束，不再追加或更新 Footer；若返回 `operation_status=unknown`，先回读原线程确认是否已发出，绝不自动重发。
 

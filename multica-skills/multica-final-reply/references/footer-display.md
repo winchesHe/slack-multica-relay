@@ -11,10 +11,10 @@
   - 深夜（Asia/Shanghai `00:00–04:59`）固定切换为胸口闪红灯：`:xiaowin-red_1::xiaowin-red_2::xiaowin-red_3::xiaowin-red_4:`。
 - 内容简述：由回复末尾隐藏注释 `<!-- slack-footer:note 10到20字大白话简述 -->` 提供（Relay 自动剥离注释、单行归一化并截断至 ≤ 60 字），未提供时省略。
 - Multica 入口：当 `issue_identifier`、`issue_url` 同时存在时，在主状态行末尾追加 ` · :agent_multica_muted: <issue_url|issue_identifier>`，例如 ` · :agent_multica_muted: <https://multica.example/grm/issues/00000000-0000-4000-8000-000000000001|GRM-87>`。fallback 同样保留编号与实际 URL；缺少链接字段时省略。
-- GitHub PR / 分支行（同小 win 规则）：
-  - 自动从非代码块正文中提取 `https://github.com/owner/repo/pull/编号` 链接（单条回复最多自动提取 8 个，按 URL 去重），渲染为 `:agent_mdi_github: repo · <完整 PR URL|PR #编号>`；
-  - 若同时提供了显式 `<!-- slack-footer:pr owner/repo#编号:分支名 -->`，去重并保留分支名渲染为 `:agent_mdi_github: repo · \`分支\` · <完整 PR URL|PR #编号>`；
-  - 仅有分支无 PR 时通过 `<!-- slack-footer:branch owner/repo:分支名 -->` 渲染为 `:agent_mdi_github: repo · \`分支\``。
+- GitHub PR / 分支行（同小 win 规则，支持可选动作简述）：
+  - 显式指令：`<!-- slack-footer:pr owner/repo#编号[:分支名][ | 简短动作说明] -->` 与 `<!-- slack-footer:branch owner/repo:分支名[ | 简短动作说明] -->`（动作说明 ≤ 40 字，例如 `已 Approve`、`新建 PR，补齐单测`、`推送修复`），渲染为 `:agent_mdi_github: repo · [\`分支\` · ]<完整 PR URL|PR #编号>[ · 动作说明]`；
+  - 自动兜底：非代码块正文中的 `https://github.com/owner/repo/pull/编号` 链接会自动提取（单条最多 8 个，按 URL 去重并优先保留显式指令里的分支与动作说明）；
+  - **零额外工具调用**：主简述与 PR 动作说明均在撰写回复时顺手按本轮已有上下文生成，**禁止为填底栏额外调用 `gh` / `git` 等工具去查内容**；手头没掌握分支或动作时直接省略对应段。
 
 ## Footer 示例
 

@@ -10,18 +10,21 @@ export const BOT_SIGNATURE_NIGHT_EMOJI =
   ":xiaowin-red_1::xiaowin-red_2::xiaowin-red_3::xiaowin-red_4:";
 export const BOT_SIGNATURE_FALLBACK = "小 win";
 const MAX_FOOTER_NOTE_CHARS = 60;
+const MAX_PR_SUMMARY_CHARS = 40;
 const MAX_AUTO_BODY_PRS = 8;
 
 export interface FooterPrRef {
   repository: string;
   number: number;
   branch?: string;
+  summary?: string;
   url: string;
 }
 
 export interface FooterBranchRef {
   repository: string;
   branch: string;
+  summary?: string;
 }
 
 export interface ParsedOutputDirectives {
@@ -67,9 +70,9 @@ const SILENT_DIRECTIVE_RE = /^<!--\s*slack-reply\s*:\s*silent\s*-->$/i;
 const ALREADY_SENT_DIRECTIVE_RE = /^<!--\s*slack-reply\s*:\s*already[-_]sent\s*-->$/i;
 const NOTE_DIRECTIVE_RE = /^<!--\s*slack-footer\s*:\s*note(?:\s+([\s\S]*?))?\s*-->$/i;
 const PR_DIRECTIVE_RE =
-  /^<!--\s*slack-footer\s*:\s*pr\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#([1-9][0-9]*):([^\r\n`<>]+?)\s*-->$/i;
+  /^<!--\s*slack-footer\s*:\s*pr\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#([1-9][0-9]*)(?::([^\r\n`<>|]+?))?(?:\s*\|\s*([^\r\n]+?))?\s*-->$/i;
 const BRANCH_DIRECTIVE_RE =
-  /^<!--\s*slack-footer\s*:\s*branch\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+):([^\r\n`<>]+?)\s*-->$/i;
+  /^<!--\s*slack-footer\s*:\s*branch\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+):([^\r\n`<>|]+?)(?:\s*\|\s*([^\r\n]+?))?\s*-->$/i;
 const GITHUB_PR_URL_RE =
   /^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9][0-9]*)(?:\/.*)?$/i;
 const GITHUB_PR_URL_IN_TEXT_RE =
@@ -83,14 +86,12 @@ function escapeMrkdwn(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
-function normalizeFooterNote(raw: string | undefined): string | undefined {
+function normalizeFooterNote(raw: string | undefined, maxChars = MAX_FOOTER_NOTE_CHARS): string | undefined {
   if (!raw) return undefined;
   const cleaned = raw.replace(/\s+/g, " ").trim();
   if (!cleaned) return undefined;
   const chars = Array.from(cleaned);
-  return chars.length <= MAX_FOOTER_NOTE_CHARS
-    ? cleaned
-    : chars.slice(0, MAX_FOOTER_NOTE_CHARS).join("");
+  return chars.length <= maxChars ? cleaned : chars.slice(0, maxChars).join("");
 }
 
 function getShanghaiHour(now: Date = new Date()): number {
@@ -137,12 +138,19 @@ export function parseOutputDirectives(
     if (prMatch) {
       const repository = prMatch[1]!;
       const number = Number.parseInt(prMatch[2]!, 10);
-      const branch = prMatch[3]!.trim();
-      if (branch && branch.length <= 200) {
+      const branch = prMatch[3]?.trim();
+      const summary = normalizeFooterNote(prMatch[4], MAX_PR_SUMMARY_CHARS);
+      if (!branch || branch.length <= 200) {
         const url = `https://github.com/${repository}/pull/${number}`;
         if (!seenPrUrls.has(url)) {
           seenPrUrls.add(url);
-          prs.push({ repository, number, branch, url });
+          prs.push({
+            repository,
+            number,
+            ...(branch ? { branch } : {}),
+            ...(summary ? { summary } : {}),
+            url,
+          });
         }
       }
       return;
@@ -151,8 +159,9 @@ export function parseOutputDirectives(
     if (branchMatch) {
       const repository = branchMatch[1]!;
       const branch = branchMatch[2]!.trim();
+      const summary = normalizeFooterNote(branchMatch[3], MAX_PR_SUMMARY_CHARS);
       if (branch && branch.length <= 200) {
-        rawBranches.push({ repository, branch });
+        rawBranches.push({ repository, branch, ...(summary ? { summary } : {}) });
       }
     }
   };
@@ -331,43 +340,40 @@ export function buildOutputReplyFooter(input: FooterBuildInput): BuiltFooter {
 
   for (const pr of input.prs ?? []) {
     const repoShort = pr.repository.split("/", 2)[1] ?? pr.repository;
+    const summary = normalizeFooterNote(pr.summary, MAX_PR_SUMMARY_CHARS);
+    const mrkdwnPartsPr = [`:agent_mdi_github: ${escapeMrkdwn(repoShort)}`];
+    const fallbackPartsPr = [repoShort];
     if (pr.branch) {
-      contextBlocks.push({
-        type: "context",
-        elements: [
-          {
-            type: "mrkdwn",
-            text: `:agent_mdi_github: ${escapeMrkdwn(repoShort)} · \`${escapeMrkdwn(pr.branch)}\` · <${pr.url}|PR #${pr.number}>`,
-          },
-        ],
-      });
-      fallbackLines.push(`${repoShort} · ${pr.branch} · PR #${pr.number} ${pr.url}`);
-    } else {
-      contextBlocks.push({
-        type: "context",
-        elements: [
-          {
-            type: "mrkdwn",
-            text: `:agent_mdi_github: ${escapeMrkdwn(repoShort)} · <${pr.url}|PR #${pr.number}>`,
-          },
-        ],
-      });
-      fallbackLines.push(`${repoShort} · PR #${pr.number} ${pr.url}`);
+      mrkdwnPartsPr.push(`\`${escapeMrkdwn(pr.branch)}\``);
+      fallbackPartsPr.push(pr.branch);
     }
+    mrkdwnPartsPr.push(`<${pr.url}|PR #${pr.number}>`);
+    fallbackPartsPr.push(`PR #${pr.number}`);
+    if (summary) {
+      mrkdwnPartsPr.push(escapeMrkdwn(summary));
+      fallbackPartsPr.push(summary);
+    }
+    contextBlocks.push({
+      type: "context",
+      elements: [{ type: "mrkdwn", text: mrkdwnPartsPr.join(" · ") }],
+    });
+    fallbackLines.push(`${fallbackPartsPr.join(" · ")} ${pr.url}`);
   }
 
   for (const item of input.branches ?? []) {
     const repoShort = item.repository.split("/", 2)[1] ?? item.repository;
+    const summary = normalizeFooterNote(item.summary, MAX_PR_SUMMARY_CHARS);
+    const mrkdwnLine = summary
+      ? `:agent_mdi_github: ${escapeMrkdwn(repoShort)} · \`${escapeMrkdwn(item.branch)}\` · ${escapeMrkdwn(summary)}`
+      : `:agent_mdi_github: ${escapeMrkdwn(repoShort)} · \`${escapeMrkdwn(item.branch)}\``;
+    const fallbackLine = summary
+      ? `${repoShort} · ${item.branch} · ${summary}`
+      : `${repoShort} · ${item.branch}`;
     contextBlocks.push({
       type: "context",
-      elements: [
-        {
-          type: "mrkdwn",
-          text: `:agent_mdi_github: ${escapeMrkdwn(repoShort)} · \`${escapeMrkdwn(item.branch)}\``,
-        },
-      ],
+      elements: [{ type: "mrkdwn", text: mrkdwnLine }],
     });
-    fallbackLines.push(`${repoShort} · ${item.branch}`);
+    fallbackLines.push(fallbackLine);
   }
 
   return { contextBlocks, fallbackLines };
