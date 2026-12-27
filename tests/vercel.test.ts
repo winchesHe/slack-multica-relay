@@ -1,7 +1,9 @@
 import { createHmac } from "node:crypto";
 import { Readable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { acceptSlack } from "../src/http.js";
+import { acceptForwardedSlack, acceptSlack } from "../src/http.js";
+import { signForwardPayload } from "../src/signature.js";
+import { config as forwardConfig } from "../api/slack/forward.js";
 import {
   serve,
   type VercelLikeRequest,
@@ -174,5 +176,45 @@ describe("Vercel request adapter", () => {
 
     expect(res.status).toHaveBeenCalledWith(413);
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("exposes raw-body config on api/slack/forward and verifies signed forward bytes", async () => {
+    expect(forwardConfig).toEqual({ api: { bodyParser: false } });
+    const raw =
+      '{"teamId":"T1","channelId":"C1","messageTs":"100.000001","threadTs":"100.000001","senderUserId":"U2","text":"\\u5c0f win \\u4f60\\u597d","mention":{"type":"user","id":"U0CMW74KAV8"}}';
+    const timestamp = String(Math.floor(Date.now() / 1000));
+    const req = Readable.from([raw]) as VercelLikeRequest & { body?: unknown };
+    req.method = "POST";
+    req.url = "/api/slack/forward";
+    req.headers = {
+      "content-type": "application/json",
+      "x-xiaowin-timestamp": timestamp,
+      "x-xiaowin-signature": signForwardPayload(raw, timestamp, "forward-secret"),
+    };
+    req.body = JSON.parse(raw) as unknown;
+    const res = response();
+    const fetcher = vi.fn<typeof fetch>(async (input) =>
+      String(input).startsWith("https://slack.com/api/users.info?")
+        ? Response.json({ ok: true, user: { id: "U2", is_bot: false } })
+        : Response.json({ messageId: "msg_fwd" }),
+    );
+
+    await serve(req, res, (request) =>
+      acceptForwardedSlack(
+        request,
+        {
+          ...env,
+          XIAOWIN_RELAY_FORWARD_SECRET: "forward-secret",
+          SLACK_FORWARDED_TARGET_USER_IDS: "U0CMW74KAV8",
+        },
+        fetcher,
+      ),
+    );
+
+    expect(res.status).toHaveBeenCalledWith(200);
+    expect(res.send).toHaveBeenCalledWith(
+      JSON.stringify({ action: "accepted", queueMessageId: "msg_fwd" }),
+    );
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });

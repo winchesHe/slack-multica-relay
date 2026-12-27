@@ -7,6 +7,8 @@ import { createTestHarness } from 'wrangler';
 const config = JSON.parse(readFileSync('wrangler.jsonc', 'utf8'));
 const env = {
   SLACK_SIGNING_SECRET: 'test-signing', SLACK_TEAM_ID: 'T1', SLACK_TARGET_USER_IDS: 'U1',
+  XIAOWIN_RELAY_FORWARD_SECRET: 'test-forward-signing',
+  SLACK_FORWARDED_TARGET_USER_IDS: 'U0CMW74KAV8',
   SLACK_ALLOWED_CHANNEL_IDS: 'C1', SLACK_USER_TOKEN: 'test',
   SLACK_REACTION_NAME: 'eyes', MULTICA_API_BASE_URL: 'https://multica.invalid', MULTICA_API_TOKEN: 'test',
   MULTICA_WORKSPACE_ID: 'W1', MULTICA_PROJECT_ID: 'P1', MULTICA_AGENT_ID: 'A1',
@@ -18,6 +20,10 @@ const server = createTestHarness({workers:[{config:{...config, vars:env}}]});
 function slackHeaders(body: string) {
   const ts = String(Math.floor(Date.now()/1000));
   return {'x-slack-request-timestamp':ts,'x-slack-signature':'v0='+createHmac('sha256',env.SLACK_SIGNING_SECRET).update(`v0:${ts}:${body}`).digest('hex')};
+}
+function forwardHeaders(body: string) {
+  const ts = String(Math.floor(Date.now()/1000));
+  return {'x-xiaowin-timestamp':ts,'x-xiaowin-signature':'v0='+createHmac('sha256',env.XIAOWIN_RELAY_FORWARD_SECRET).update(`v0:${ts}:${body}`).digest('hex')};
 }
 function queueSignature(body: string, subject = env.RELAY_CONSUMER_URL, key = env.QSTASH_CURRENT_SIGNING_KEY) {
   const now = Math.floor(Date.now()/1000);
@@ -33,6 +39,7 @@ describe('Cloudflare workerd runtime',()=>{
     expect(await (await server.fetch('/api/health')).json()).toEqual({ok:true,service:'slack-multica-relay'});
     expect((await server.fetch('/missing')).status).toBe(404);
     expect((await server.fetch('/api/slack/events')).status).toBe(405);
+    expect((await server.fetch('/api/slack/forward')).status).toBe(405);
     expect((await server.fetch('/api/queue/consume')).status).toBe(405);
   });
   it('preserves escaped Slack bytes and rejects tampering',async()=>{
@@ -54,5 +61,13 @@ describe('Cloudflare workerd runtime',()=>{
     for(const [body,signature] of [['{"changed":true}',queueSignature('{}')],['{}',queueSignature('{}','https://wrong.test/api/queue/consume')]]){
       expect((await server.fetch(env.RELAY_CONSUMER_URL,{method:'POST',body,headers:{'upstash-signature':signature!}})).status).toBe(401);
     }
+  });
+  it('routes /api/slack/forward with signature verification and keeps /api/slack/events isolated',async()=>{
+    const raw='{"teamId":"T1","channelId":"C2","messageTs":"100.000001","threadTs":"100.000001","senderUserId":"U2","text":"\\u5c0f win \\u6d4b\\u8bd5","mention":{"type":"user","id":"U0CMW74KAV8"}}';
+    const headers=forwardHeaders(raw);
+    expect((await server.fetch('/api/slack/forward',{method:'POST',body:raw+' ',headers})).status).toBe(401);
+    expect(await (await server.fetch('/api/slack/forward',{method:'POST',body:raw,headers})).json()).toEqual({action:'ignored',reason:'not_allowed'});
+    const direct=JSON.stringify({type:'event_callback',team_id:'T1',event:{type:'message',channel:'C1',user:'U1',ts:'100.000002',text:'<@U0CMW74KAV8> test'}});
+    expect(await (await server.fetch('/api/slack/events',{method:'POST',body:direct,headers:slackHeaders(direct)})).json()).toEqual({action:'ignored',reason:'not_addressed'});
   });
 });

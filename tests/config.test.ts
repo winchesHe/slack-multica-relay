@@ -81,4 +81,36 @@ describe("入站可选配置解析", () => {
     expect(() => loadRelayConfig({ ...env, SLACK_DISPATCH_DELAY_SECONDS: "-1" })).toThrow("invalid_integer_config");
     expect(() => loadRelayConfig({ ...env, SLACK_CONTROL_USER_IDS: "bad-id" })).toThrow("invalid_identifier");
   });
+
+  it("独立解析转发密钥与转发目标 ID，不混入 targetUserIds", () => {
+    const defaults = loadRelayConfig(env);
+    expect(defaults.forwardSecret).toBeUndefined();
+    expect([...defaults.forwardedTargetUserIds]).toEqual([]);
+
+    const enabled = loadRelayConfig({
+      ...env,
+      XIAOWIN_RELAY_FORWARD_SECRET: "  fwd-secret  ",
+      SLACK_FORWARDED_TARGET_USER_IDS: "U0CMW74KAV8, U99999999",
+    });
+    expect(enabled.forwardSecret).toBe("fwd-secret");
+    expect([...enabled.forwardedTargetUserIds]).toEqual(["U0CMW74KAV8", "U99999999"]);
+    expect(enabled.targetUserIds.has("U0CMW74KAV8")).toBe(false);
+    expect([...enabled.targetUserIds]).toEqual(["U1"]);
+
+    expect(() =>
+      loadRelayConfig({
+        ...env,
+        SLACK_TARGET_USER_IDS: "",
+        SLACK_TARGET_SUBTEAM_IDS: "",
+        SLACK_FORWARDED_TARGET_USER_IDS: "U0CMW74KAV8",
+      }),
+    ).toThrow("missing_mention_target");
+
+    expect(() =>
+      loadRelayConfig({
+        ...env,
+        SLACK_FORWARDED_TARGET_USER_IDS: "bad-id",
+      }),
+    ).toThrow("invalid_identifier");
+  });
 });
